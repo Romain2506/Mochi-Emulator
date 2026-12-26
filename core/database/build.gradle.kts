@@ -60,7 +60,7 @@ dependencies {
     implementation("javax.inject:javax.inject:1")
 
     // Lifecycle for LiveData extensions
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.8.4")
+    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.8.7")
 
     // Testing
     testImplementation("junit:junit:4.13.2")
