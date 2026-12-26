@@ -1,0 +1,62 @@
+# Compiler Mochi sous Windows
+
+Depuis la racine du dépôt, utiliser PowerShell 7.2 ou supérieur, Git et GitHub CLI déjà authentifié (`gh auth status`). Le script ne lance aucun installateur. Le mode local utilise les fichiers déjà présents. Une compilation produit néanmoins des fichiers dans les caches Gradle et les dossiers build.
+
+## Choisir une machine
+
+```powershell
+./build.ps1 Probe
+./build.ps1 Auto
+./build.ps1 Local
+./build.ps1 GitHub
+```
+
+Choisir une seule commande de compilation. Probe ne fait que mesurer. Auto préfère le PC si au moins 2,6 Gio de RAM et 6 Gio sur le disque du dépôt sont libres et si le CPU est sous 85 %. Ce sont des seuils prudents pour un N100, pas une garantie. Local refuse le démarrage sous ces seuils. Un verrou par dépôt, la recherche de lanceurs Java et le contrôle des runs Android CI réduisent le risque de chevauchement. Même Local consulte GitHub. Un lancement externe depuis Android Studio ou une autre machine reste possible.
+
+Le script attend Gradle 8.10.2 dans le cache du wrapper, Java 17 ou 21, le SDK 35 configuré dans local.properties, le NDK 26.1.10909125, CMake 3.22.1, les dépendances en cache et les sources natives des trois cœurs. Il utilise `--offline`, sans téléchargement automatique du SDK. Aucun script de récupération des cœurs ne tourne sur le PC. GitHub utilise download_cores.sh dans un checkout éphémère. Ne pas exécuter ce script sur un dossier de travail, il nettoie des répertoires.
+
+Gradle utilise un worker, 1536 Mio de tas JVM et Kotlin dans le même processus. Le script échantillonne les ressources toutes les 15 secondes dans `.gradle/local-*.log.metrics`. Il attend la fin de Gradle sans tuer de processus. Auto bascule si les ressources manquent avant lancement, si Gradle est absent ou si le journal signale un manque de mémoire, de disque ou de dépendances en cache. Les échecs ambigus demandent un diagnostic. Après un patch non publié, le relais est bloqué.
+
+## Git et GitHub Actions
+
+Travailler sur une branche dédiée. Examiner les fichiers et les changements indexés avant chaque commit. Ne jamais ajouter de clés, de fichiers locaux ni de secrets. Les branches protégées passent par une pull request. Exemple pour une nouvelle branche après revue des modifications.
+
+```powershell
+git status -sb
+git diff --cached --check
+git diff --cached
+git push -u origin HEAD
+./build.ps1 GitHub
+```
+
+Le relais exige un arbre propre et un HEAD identique à la branche distante. Il ne pousse rien. Un run déjà présent sur ce SHA est réutilisé. Après diagnostic uniquement, `./build.ps1 GitHub -Retry` autorise un nouvel essai. Pour un lancement manuel sans les garde-fous du script, utiliser `gh workflow run android.yml --ref (git branch --show-current) -f build_type=debug`. Remplacer debug par release pour ajouter l’APK release et le bundle non signés.
+
+Le workflow android.yml s’exécute sur les PR vers main et develop et les push sur ces deux branches. Une branche de travail n’entraîne aucun build automatique avant la PR. GitHub sérialise les runs du dépôt dans le groupe mochi-android. Le workflow dupliqué sur une autre branche avant fusion peut encore utiliser son ancienne configuration.
+
+Le build lance assembleDebug, test et lint dans une seule invocation Gradle. Les builds automatiques ajoutent assembleRelease et bundleRelease. CodeQL analyse Java/Kotlin et C/C++. OWASP dependencyCheckAggregate doit récupérer ses données et bloque à partir de CVSS 7. Les indisponibilités de la NVD peuvent faire échouer le contrôle. Aucun secret de signature n’est fourni au runner. Le debug utilise la clé de développement générée par Android. Les APK de runs distincts peuvent avoir des signatures différentes.
+
+## Diagnostic et livraison
+
+```powershell
+./build.ps1 Status
+./build.ps1 Logs
+./build.ps1 Diagnose -Log .gradle/compile.log
+gh run list -w android.yml -L 5
+gh run view 123456 --log-failed
+gh run view 123456 --log --job 987654
+```
+
+Sans identifiant, Status, Logs et Download choisissent le dernier run Android CI du dépôt, toutes branches confondues. Ajouter `-RunId 123456` pour cibler un run. Remplacer les nombres par les identifiants réels du run et du job. Les logs complets sont disponibles en fin de job dans `.gradle/run-<id>.log`. Les catégories code, resources, environment et unknown sont indicatives. Vérifier la première cause et les lignes fichier, ligne et colonne. Ne pas publier de journal brut sans revue.
+
+L’APK local est dans `app/build/outputs/apk/debug/`. Sur GitHub ouvrir le run et choisir Artifacts. mochi-packages contient les APK disponibles, les bibliothèques et éventuellement le bundle pendant 7 jours. mochi-reports contient les rapports de tests, lint et le journal Gradle. mochi-dependencies contient le diagnostic OWASP. Les rapports restent 14 jours. Un paquet peut provenir d’un run dont certains contrôles ont échoué.
+
+Téléchargement facultatif, uniquement si l’espace disque le permet.
+
+```powershell
+./build.ps1 Download -RunId 123456
+gh run download 123456 -n mochi-reports -D output/123456/reports
+```
+
+## Corrections locales facultatives
+
+`./build.ps1 Local -Repairs 2` utilise Codex CLI déjà installé et authentifié sur une branche propre fix/ ou build/. Le journal et le code peuvent être traités par le service Codex. Réserver ce mode aux dépôts de confiance. La valeur par défaut est zéro et le maximum est trois. Seuls les échecs classés code lancent une tentative. Le script limite les chemins acceptés aux sources principales suivies, contrôle le diff et relance Gradle. Les modifications restent à examiner si la validation échoue. La détection de secrets est heuristique. Vérifier le commit avant tout push. GitHub Actions reste en lecture seule sur le code et ne corrige pas directement les PR. Les analyses de sécurité restent requises sur GitHub après un succès local.
