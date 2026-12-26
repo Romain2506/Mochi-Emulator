@@ -63,20 +63,29 @@ jobs:
             app/build/outputs/bundle/**/*.aab
             **/build/intermediates/merged_native_libs/**/*.so
           retention-days: 7
-      - uses: github/codeql-action/analyze@v4
-        if: ${{ !cancelled() && hashFiles('gradle.log') != '' }}
-      - name: OWASP dependencies
-        if: ${{ !cancelled() && hashFiles('gradle.log') != '' }}
-        shell: bash
-        run: ./gradlew dependencyCheckAggregate --stacktrace --console=plain |& tee dependencies.log
-      - name: Reports and diagnostics
+      - name: Save Gradle diagnostics before security analysis
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mochi-reports
           path: |
-            *.log
+            gradle.log
             **/build/reports/**
             **/build/test-results/**/*.xml
           retention-days: 14
-
+      - uses: github/codeql-action/analyze@v4
+        if: ${{ !cancelled() && hashFiles('gradle.log') != '' }}
+      - name: OWASP dependencies
+        timeout-minutes: 30
+        if: ${{ !cancelled() && hashFiles('gradle.log') != '' }}
+        shell: bash
+        run: ./gradlew dependencyCheckAggregate --stacktrace --console=plain |& tee dependencies.log
+      - name: Save OWASP diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mochi-dependencies
+          path: |
+            dependencies.log
+            **/build/reports/dependency-check*
+          retention-days: 14
