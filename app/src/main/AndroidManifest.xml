@@ -129,26 +129,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Game Player Activity (fullscreen) -->
-        <activity
-            android:name=".features.player.GamePlayerActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|density|uiMode"
-            android:windowSoftInputMode="adjustResize|stateHidden"
-            android:theme="@style/Theme.Mochi.Fullscreen"
-            android:screenOrientation="sensorLandscape"
-            android:supportsPictureInPicture="true"
-            android:autoRemoveFromRecents="true"
-            android:excludeFromRecents="true" />
-
-        <!-- Settings Activity -->
-        <activity
-            android:name=".features.settings.SettingsActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Mochi"
-            android:parentActivityName=".MainActivity" />
-
         <!-- File Provider for sharing saves/screenshots -->
         <provider
             android:name="androidx.core.content.FileProvider"
