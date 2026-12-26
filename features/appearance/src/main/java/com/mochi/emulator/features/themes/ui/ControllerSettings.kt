@@ -1,21 +1,37 @@
 package com.mochi.emulator.features.themes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CropFree
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Opacity
+import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.designsystem.theme.MochiColors
 
@@ -34,16 +49,16 @@ fun ControllerSettings(
     modifier: Modifier = Modifier,
     colors: MochiColors,
 ) {
-    var buttonSize by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(1.0f) }
-    var buttonTransparency by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(1.0f) }
-    var hapticFeedback by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+    var buttonSize by remember { mutableStateOf(1.0f) }
+    var buttonTransparency by remember { mutableStateOf(1.0f) }
+    var hapticFeedback by remember { mutableStateOf(true) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // Button size
         SettingRow(
-            title = stringResource(R.string.themes_button_size),
+            title = "Button Size",
             subtitle = "Adjust on-screen button size",
-            icon = androidx.compose.material.icons.Icons.Default.CropFree,
+            icon = Icons.Filled.CropFree,
             content = {
                 Slider(
                     modifier = Modifier.fillMaxWidth(),
@@ -53,8 +68,8 @@ fun ControllerSettings(
                     steps = 15,
                     colors = androidx.compose.material3.SliderDefaults.colors(
                         thumbColor = colors.primary,
-                        trackColor = colors.outlineVariant,
                         activeTrackColor = colors.primary,
+                        inactiveTrackColor = colors.outlineVariant,
                     ),
                 )
             },
@@ -63,9 +78,9 @@ fun ControllerSettings(
 
         // Button transparency
         SettingRow(
-            title = stringResource(R.string.themes_button_transparency),
+            title = "Button Transparency",
             subtitle = "Adjust button opacity",
-            icon = androidx.compose.material.icons.Icons.Default.Opacity,
+            icon = Icons.Filled.Opacity,
             content = {
                 Slider(
                     modifier = Modifier.fillMaxWidth(),
@@ -75,8 +90,8 @@ fun ControllerSettings(
                     steps = 7,
                     colors = androidx.compose.material3.SliderDefaults.colors(
                         thumbColor = colors.primary,
-                        trackColor = colors.outlineVariant,
                         activeTrackColor = colors.primary,
+                        inactiveTrackColor = colors.outlineVariant,
                     ),
                 )
             },
@@ -87,16 +102,15 @@ fun ControllerSettings(
         SettingRow(
             title = "Haptic Feedback",
             subtitle = "Vibrate on button press",
-            icon = androidx.compose.material.icons.Icons.Default.Vibration,
+            icon = Icons.Filled.Vibration,
             content = {
                 Switch(
                     checked = hapticFeedback,
                     onCheckedChange = { hapticFeedback = it },
                     colors = androidx.compose.material3.SwitchDefaults.colors(
-                        thumbColor = colors.primary,
-                        trackColor = colors.outlineVariant,
                         checkedThumbColor = colors.primary,
                         checkedTrackColor = colors.primaryContainer,
+                        uncheckedTrackColor = colors.outlineVariant,
                     ),
                 )
             },
@@ -105,9 +119,9 @@ fun ControllerSettings(
 
         // Layout options
         SettingRow(
-            title = stringResource(R.string.themes_button_layout),
+            title = "Button Layout",
             subtitle = "Choose button layout preset",
-            icon = androidx.compose.material.icons.Icons.Default.GridView,
+            icon = Icons.Filled.GridView,
             content = {
                 LayoutPresetSelector(colors = colors)
             },
@@ -115,7 +129,7 @@ fun ControllerSettings(
         )
 
         // Reset to defaults
-        androidx.compose.material3.TextButton(
+        TextButton(
             onClick = {
                 buttonSize = 1.0f
                 buttonTransparency = 1.0f
@@ -196,26 +210,33 @@ fun LayoutPresetSelector(
         "Custom" to "Custom positions",
     )
 
-    androidx.compose.foundation.lazy.LazyRow(
+    LazyRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(presets) { (name, description) ->
+        items(presets) { preset ->
+            val (name, description) = preset
             val isSelected = false // TODO: track selection
 
-            androidx.compose.material3.Chip(
-                onClick = { /* Select preset */ },
-                label = { Text(text = name) },
-                selected = isSelected,
-                onCloseRequest = null,
-                colors = androidx.compose.material3.ChipDefaults.chipColors(
-                    containerColor = if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
-                    selectedContainerColor = colors.primaryContainer,
-                    labelColor = if (isSelected) colors.primary else colors.onSurfaceVariant,
-                    selectedLabelColor = colors.primary,
-                ),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .background(
+                        if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+                        RoundedCornerShape(16.dp)
+                    )
+                    .border(if (isSelected) 1.dp else 0.dp, if (isSelected) colors.primary else Color.Transparent, RoundedCornerShape(16.dp))
+                    .clickable { /* Select preset */ },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = name,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.W500,
+                    color = if (isSelected) colors.primary else colors.onSurfaceVariant,
+                )
+            }
         }
     }
 }

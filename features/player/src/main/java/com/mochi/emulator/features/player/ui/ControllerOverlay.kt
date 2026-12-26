@@ -1,4 +1,8 @@
 package com.mochi.emulator.features.player.ui
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import com.mochi.emulator.features.player.R
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.designsystem.theme.MochiColors
 
@@ -40,7 +46,7 @@ fun ControllerOverlay(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, bottom = 16.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         Card(
@@ -92,7 +98,7 @@ fun ControllerOverlay(
 
                     IconButton(onClick = onClose) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Close,
+                            imageVector = Icons.Filled.Close,
                             contentDescription = stringResource(R.string.close),
                             tint = colors.onSurfaceVariant,
                         )

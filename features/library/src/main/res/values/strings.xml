@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorite">Favorite</string>
+    <string name="play">Play</string>
+    <string name="library_empty">No games found. Add a ROM folder to get started.</string>
+    <string name="library_empty_search">No games match your search.</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_gb">Game Boy</string>
+    <string name="library_filter_gbc">Game Boy Color</string>
+    <string name="library_filter_gba">Game Boy Advance</string>
+    <string name="library_filter_nds">Nintendo DS</string>
+    <string name="home_add_games">Add Games</string>
+    <string name="library_add_folder">Add Folder</string>
+    <string name="back">Back</string>
+    <string name="sort">Sort</string>
+    <string name="filter">Filter</string>
+    <string name="library_search_hint">Search games…</string>
+    <string name="library_title">Library</string>
+    <string name="search">Search</string>
+    <string name="clear">Clear</string>
+</resources>

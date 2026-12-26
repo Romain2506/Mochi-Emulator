@@ -1,28 +1,41 @@
 package com.mochi.emulator.features.gamedetails.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import com.mochi.emulator.features.gamedetails.R
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.database.entity.SaveState
 import com.mochi.emulator.designsystem.theme.MochiColors
@@ -71,7 +84,7 @@ fun SaveStatesSection(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Save,
+                            imageVector = Icons.Filled.Save,
                             contentDescription = stringResource(R.string.game_details_save_states),
                             tint = colors.primary,
                             modifier = Modifier.size(20.dp)
@@ -93,11 +106,8 @@ fun SaveStatesSection(
                     fontWeight = FontWeight.W500,
                     color = colors.primary,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
                         .background(colors.primaryContainer, RoundedCornerShape(16.dp))
-                        .pointerInput(Unit) {
-                            androidx.compose.foundation.gestures.detectTapGestures(onTap = onClick)
-                        }
+                        .clickable(onClick = onClick)
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
@@ -133,7 +143,7 @@ fun SaveStatesSection(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.SaveAlt,
+                            imageVector = Icons.Filled.SaveAlt,
                             contentDescription = "No saves",
                             tint = colors.outlineVariant,
                             modifier = Modifier.size(48.dp)
@@ -172,9 +182,9 @@ fun SaveStateRow(
             .fillMaxSize()
             .clip(RoundedCornerShape(8.dp))
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectTapGestures(
-                    onTap = onClick,
-                    onLongPress = { onLongClick() }
+                detectTapGestures(
+                    onTap = { _ -> onClick() },
+                    onLongPress = { _ -> onLongClick() }
                 )
             },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -262,7 +272,7 @@ fun SaveStateRow(
         // Load button
         androidx.compose.material3.IconButton(onClick = onClick) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.PlayArrow,
+                imageVector = Icons.Filled.PlayArrow,
                 contentDescription = "Load state",
                 tint = colors.primary,
                 modifier = Modifier.size(20.dp)

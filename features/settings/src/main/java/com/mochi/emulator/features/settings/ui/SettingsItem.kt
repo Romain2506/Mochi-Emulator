@@ -1,10 +1,12 @@
 package com.mochi.emulator.features.settings.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,11 +18,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import com.mochi.emulator.designsystem.theme.MochiColors
 
 data class SettingsItem(
@@ -46,9 +51,7 @@ fun SettingsItemRow(
             .then(if (isClickable) Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(8.dp))
-                .pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectTapGestures(onTap = item.onClick!!)
-                }
+                .clickable(onClick = item.onClick!!)
             else Modifier),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -71,7 +74,6 @@ fun SettingsItemRow(
         // Title and subtitle
         Column(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth(),
         ) {
             Text(
@@ -94,7 +96,7 @@ fun SettingsItemRow(
 
         if (item.trailing == null && isClickable) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.ChevronRight,
+                imageVector = Icons.Filled.ChevronRight,
                 contentDescription = "Navigate",
                 tint = colors.outline,
                 modifier = Modifier.size(20.dp)

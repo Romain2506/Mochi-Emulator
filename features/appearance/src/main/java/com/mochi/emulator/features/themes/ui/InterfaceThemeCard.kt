@@ -1,6 +1,7 @@
 package com.mochi.emulator.features.themes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -26,10 +30,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
 import com.mochi.emulator.designsystem.theme.MochiColors
 import com.mochi.emulator.designsystem.theme.ThemeMode
-import com.mochi.emulator.features.themes.ThemesScreen.SystemTheme
+import com.mochi.emulator.designsystem.theme.displayName
+import com.mochi.emulator.features.themes.SystemTheme
 
 @Composable
 fun InterfaceThemeCard(
@@ -44,7 +48,8 @@ fun InterfaceThemeCard(
             .fillMaxWidth()
             .width(160.dp)
             .height(140.dp)
-            .clip(RoundedCornerShape(16.dp)),
+            .clip(RoundedCornerShape(16.dp))
+            .border(if (isSelected) 2.dp else 0.dp, theme.accentColor, RoundedCornerShape(16.dp)),
         onClick = onClick,
         colors = CardDefaults.cardColors(
             containerColor = theme.backgroundColor,
@@ -52,10 +57,6 @@ fun InterfaceThemeCard(
         ),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 8.dp else 2.dp),
-        border = if (isSelected)
-            androidx.compose.ui.graphics.Outline.BorderStroke(2.dp, theme.accentColor)
-        else
-            null,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -122,6 +123,9 @@ fun InterfaceThemeCard(
 
                 // Mode badge
                 Box(
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -130,26 +134,24 @@ fun InterfaceThemeCard(
                         fontWeight = FontWeight.W500,
                         color = colors.onSurfaceVariant,
                     )
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                    .background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp))
                 }
+            }
 
-                // Selected indicator
-                if (isSelected) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = -8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.CheckCircle,
-                            contentDescription = "Selected",
-                            tint = theme.accentColor,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+            // Selected indicator - placed directly in the outer Box to use align()
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = -8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Selected",
+                        tint = theme.accentColor,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
         }

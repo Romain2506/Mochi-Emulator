@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.mochi.emulator.features.home
 
 import androidx.compose.foundation.background
@@ -14,8 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.layout.ContentPadding
-import androidx.compose.foundation.lazy.layout.contentPadding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -25,9 +27,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,20 +46,33 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.TextUnitExtensions
-import com.mochi.emulator.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VideogameAsset
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Favorite
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.designsystem.theme.LocalMochiColors
 import com.mochi.emulator.designsystem.theme.MochiColors
 import com.mochi.emulator.designsystem.theme.mochiColors
 import com.mochi.emulator.designsystem.theme.themeMode
+import com.mochi.emulator.features.home.model.ConsoleInfo
+import com.mochi.emulator.features.home.model.HomeDemoData
+import com.mochi.emulator.features.home.model.QuickAction
 import com.mochi.emulator.features.home.ui.ConsoleCard
 import com.mochi.emulator.features.home.ui.GameCard
 import com.mochi.emulator.features.home.ui.QuickActionCard
 import com.mochi.emulator.features.home.ui.SectionHeader
 import com.mochi.emulator.features.home.ui.StatisticsCard
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
@@ -89,28 +106,26 @@ fun HomeScreen(
                     containerColor = colors.surfaceContainer.copy(alpha = 0.9f),
                     titleContentColor = colors.onSurface,
                 ),
-                scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
-                    scrollState = scrollState,
-                    threshold = 56.dp
-                )
-            ) {
-                // Search action
-                IconButton(onClick = { /* TODO: Navigate to search */ }) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Search,
-                        contentDescription = stringResource(R.string.search),
-                        tint = colors.onSurface
-                    )
+                scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(),
+                actions = {
+                    // Search action
+                    IconButton(onClick = { /* TODO: Navigate to search */ }) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = stringResource(R.string.search),
+                            tint = colors.onSurface
+                        )
+                    }
+                    // Settings action
+                    IconButton(onClick = { /* TODO: Navigate to settings */ }) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.settings),
+                            tint = colors.onSurface
+                        )
+                    }
                 }
-                // Settings action
-                IconButton(onClick = { /* TODO: Navigate to settings */ }) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Settings,
-                        contentDescription = stringResource(R.string.settings),
-                        tint = colors.onSurface
-                    )
-                }
-            }
+            )
 
             // Content
             Column(
@@ -296,8 +311,8 @@ fun ContinuePlayingSection(
                 .fillMaxWidth()
                 .height(220.dp)
                 .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = ContentPadding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
         ) {
             items(games) { game ->
                 GameCard(
@@ -332,8 +347,8 @@ fun RecentlyPlayedSection(
                 .fillMaxWidth()
                 .height(220.dp)
                 .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = ContentPadding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
         ) {
             items(games) { game ->
                 GameCard(
@@ -368,8 +383,8 @@ fun FavoritesSection(
                 .fillMaxWidth()
                 .height(220.dp)
                 .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = ContentPadding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
         ) {
             items(games) { game ->
                 GameCard(
@@ -394,28 +409,28 @@ fun QuickActionsSection(
             id = "scan",
             title = stringResource(R.string.home_scan_folders),
             subtitle = "Scan for new games",
-            icon = androidx.compose.material.icons.Icons.Default.FolderSearch,
+            icon = Icons.Filled.FolderOpen,
             color = colors.primary
         ),
         QuickAction(
             id = "import",
             title = "Import Saves",
             subtitle = "Import save states from files",
-            icon = androidx.compose.material.icons.Icons.Default.FileDownload,
+            icon = Icons.Filled.FileDownload,
             color = colors.secondary
         ),
         QuickAction(
             id = "backup",
             title = "Backup Data",
             subtitle = "Backup saves and settings",
-            icon = androidx.compose.material.icons.Icons.Default.Backup,
+            icon = Icons.Filled.Backup,
             color = colors.tertiary
         ),
         QuickAction(
             id = "settings",
             title = stringResource(R.string.settings_title),
             subtitle = "Configure emulator settings",
-            icon = androidx.compose.material.icons.Icons.Default.Tune,
+            icon = Icons.Filled.Tune,
             color = colors.outline
         ),
     )
@@ -433,8 +448,8 @@ fun QuickActionsSection(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, top = 8.dp),
-            contentPadding = ContentPadding(horizontal = 0.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 0.dp),
         ) {
             items(actions) { action ->
                 QuickActionCard(
@@ -462,34 +477,37 @@ fun StatisticsSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, top = 8.dp),
+                .padding(start = 16.dp, top = 8.dp, end = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StatisticsCard(
                 title = stringResource(R.string.home_total_games),
                 value = "24",
-                icon = androidx.compose.material.icons.Icons.Default.VideogameAsset,
+                icon = Icons.Filled.VideogameAsset,
                 color = colors.primary,
+                modifier = Modifier.weight(1f),
                 colors = colors
             )
             StatisticsCard(
                 title = stringResource(R.string.home_total_play_time),
                 value = "155 hrs",
-                icon = androidx.compose.material.icons.Icons.Default.Timer,
+                icon = Icons.Filled.Timer,
                 color = colors.secondary,
+                modifier = Modifier.weight(1f),
                 colors = colors
             )
             StatisticsCard(
                 title = "Consoles",
                 value = "4",
-                icon = androidx.compose.material.icons.Icons.Default.Devices,
+                icon = Icons.Filled.Devices,
                 color = colors.tertiary,
+                modifier = Modifier.weight(1f, fill = false),
                 colors = colors
             )
             StatisticsCard(
                 title = "Favorites",
                 value = "8",
-                icon = androidx.compose.material.icons.Icons.Default.Favorite,
+                icon = Icons.Filled.Favorite,
                 color = colors.outline,
                 colors = colors
             )
@@ -522,8 +540,8 @@ fun ConsoleCollectionSection(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, top = 8.dp),
-            contentPadding = ContentPadding(horizontal = 0.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 0.dp),
         ) {
             items(consoles) { console ->
                 ConsoleCard(
@@ -535,19 +553,3 @@ fun ConsoleCollectionSection(
         }
     }
 }
-
-data class QuickAction(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val color: Color,
-)
-
-data class ConsoleInfo(
-    val consoleType: ConsoleType,
-    val name: String,
-    val gameCount: String,
-    val accentColor: Color,
-    val backgroundColor: Color,
-)

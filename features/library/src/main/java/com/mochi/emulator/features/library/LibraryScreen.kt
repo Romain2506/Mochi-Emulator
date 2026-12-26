@@ -1,6 +1,10 @@
 package com.mochi.emulator.features.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,17 +14,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.layout.ContentPadding
-import androidx.compose.foundation.lazy.layout.contentPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Chip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -38,11 +40,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.keyboard.KeyboardActions
-import androidx.compose.ui.input.keyboard.KeyboardOptions
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,7 +52,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.VideogameAssetOff
+import androidx.compose.material.icons.filled.VideogameAsset
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.TabletMac
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
+import com.mochi.emulator.features.library.R
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.designsystem.theme.LocalMochiColors
@@ -62,7 +80,15 @@ import com.mochi.emulator.features.library.ui.GameGridItem
 import com.mochi.emulator.features.library.ui.GameListItem
 import com.mochi.emulator.features.library.ui.SortOption
 import com.mochi.emulator.features.library.ui.ViewMode
+import com.mochi.emulator.features.library.ui.getConsoleColor
+import com.mochi.emulator.features.library.ui.getConsoleDisplayName
+import com.mochi.emulator.features.library.ui.getConsoleIcon
+import com.mochi.emulator.features.library.ui.formatPlayTime
+import com.mochi.emulator.features.library.ui.formatRelativeTime
+import androidx.compose.material3.ExperimentalMaterial3Api
+import kotlin.OptIn
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     modifier: Modifier = Modifier,
@@ -70,15 +96,14 @@ fun LibraryScreen(
     onGameLongClick: (Game) -> Unit = {},
 ) {
     val colors = mochiColors()
-    val scrollState = rememberScrollState()
 
     // State
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedConsole by remember { mutableStateOf<String?>(null) }
-    var sortOption by remember { mutableStateOf(SortOption.RECENT) }
-    var viewMode by remember { mutableStateOf(ViewMode.GRID) }
-    var showFilters by remember { mutableStateOf(false) }
-    var expandedDropdown by remember { mutableStateOf(false) }
+    var searchQuery: String by remember { mutableStateOf("") }
+    var selectedConsole: String? by remember { mutableStateOf<String?>(null) }
+    var sortOption: SortOption by remember { mutableStateOf(SortOption.RECENT) }
+    var viewMode: ViewMode by remember { mutableStateOf(ViewMode.GRID) }
+    var showFilters: Boolean by remember { mutableStateOf(false) }
+    var expandedDropdown: Boolean by remember { mutableStateOf(false) }
 
     // Demo data
     val allGames = remember { LibraryDemoData.demoGames }
@@ -93,9 +118,9 @@ fun LibraryScreen(
             }.sortedWith { a, b ->
                 when (sortOption) {
                     SortOption.ALPHA -> (a.title ?: a.fileName).compareTo(b.title ?: b.fileName)
-                    SortOption.RECENT -> Long.compare(b.lastPlayed, a.lastPlayed)
-                    SortOption.PLAYTIME -> Long.compare(b.playTime, a.playTime)
-                    SortOption.DATE_ADDED -> Long.compare(b.dateAdded, a.dateAdded)
+                    SortOption.RECENT -> b.lastPlayed.compareTo(a.lastPlayed)
+                    SortOption.PLAYTIME -> b.playTime.compareTo(a.playTime)
+                    SortOption.DATE_ADDED -> b.dateAdded.compareTo(a.dateAdded)
                 }
             }
         }.value
@@ -108,7 +133,6 @@ fun LibraryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
         ) {
             // Top App Bar with Search
             TopAppBar(
@@ -127,7 +151,7 @@ fun LibraryScreen(
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text(text = stringResource(R.string.library_search_hint)) },
                             leadingIcon = { Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.Search,
+                                imageVector = Icons.Filled.Search,
                                 contentDescription = stringResource(R.string.search),
                                 tint = colors.onSurfaceVariant
                             ) },
@@ -135,28 +159,21 @@ fun LibraryScreen(
                                 if (searchQuery.isNotBlank()) {
                                     IconButton(onClick = { searchQuery = "" }) {
                                         Icon(
-                                            imageVector = androidx.compose.material.icons.Icons.Default.Close,
+                                            imageVector = Icons.Filled.Close,
                                             contentDescription = stringResource(R.string.clear),
                                             tint = colors.onSurfaceVariant
                                         )
                                     }
                                 }
                             },
-                            colors = TextFieldDefaults.textFieldColors(
-                                containerColor = colors.surfaceContainer,
-                                focusedContainerColor = colors.surfaceContainerHigh,
-                                unfocusedContainerColor = colors.surfaceContainer,
-                            ),
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions.Default.copy(imeAction = androidx.compose.ui.input.keyboard.ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { /* Search */ }),
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = { /* Navigate up/back */ }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.ArrowBack,
+                            imageVector = Icons.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back),
                             tint = colors.onSurface
                         )
@@ -167,9 +184,9 @@ fun LibraryScreen(
                     IconButton(onClick = { viewMode = if (viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID }) {
                         Icon(
                             imageVector = if (viewMode == ViewMode.GRID)
-                                androidx.compose.material.icons.Icons.Default.ViewList
+                                Icons.Filled.ViewList
                             else
-                                androidx.compose.material.icons.Icons.Default.GridView,
+                                Icons.Filled.GridView,
                             contentDescription = if (viewMode == ViewMode.GRID) "List view" else "Grid view",
                             tint = colors.onSurface
                         )
@@ -193,7 +210,7 @@ fun LibraryScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.ExpandMore,
+                            imageVector = Icons.Filled.ExpandMore,
                             contentDescription = stringResource(R.string.sort),
                             tint = colors.onSurfaceVariant,
                             modifier = Modifier.padding(end = 16.dp)
@@ -217,7 +234,7 @@ fun LibraryScreen(
                     // Filter toggle
                     IconButton(onClick = { showFilters = !showFilters }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.FilterList,
+                            imageVector = Icons.Filled.FilterList,
                             contentDescription = stringResource(R.string.filter),
                             tint = if (showFilters || selectedConsole != null) colors.primary else colors.onSurfaceVariant
                         )
@@ -226,7 +243,7 @@ fun LibraryScreen(
                     // Add folder
                     IconButton(onClick = { /* TODO: Add folder */ }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Add,
+                            imageVector = Icons.Filled.Add,
                             contentDescription = stringResource(R.string.library_add_folder),
                             tint = colors.onSurface
                         )
@@ -236,10 +253,7 @@ fun LibraryScreen(
                     containerColor = colors.surfaceContainer.copy(alpha = 0.9f),
                     titleContentColor = colors.onSurface,
                 ),
-                scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
-                    scrollState = scrollState,
-                    threshold = 56.dp
-                )
+                scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
             )
 
             // Active filters bar
@@ -563,26 +577,56 @@ fun ActiveFiltersBar(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Chip(
-            onClick = onClear,
-            label = { Text(text = "Filter: $consoleName") },
-            leadingIcon = {
-                Icon(
-                    imageVector = getConsoleIcon(selectedConsole),
-                    contentDescription = consoleName,
-                    tint = consoleColor,
-                )
-            },
-            colors = androidx.compose.material3.ChipDefaults.chipColors(
-                containerColor = consoleColor.copy(alpha = 0.15f),
-                contentColor = consoleColor,
-            ),
+        ClearFilterChip(
+            consoleType = selectedConsole,
+            consoleName = consoleName,
+            consoleColor = consoleColor,
+            onClear = onClear,
+            colors = colors,
         )
-        androidx.compose.material3.IconButton(onClick = onClear) {
-            Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.Close,
+    }
+}
+
+@Composable
+fun ClearFilterChip(
+    consoleType: String,
+    consoleName: String,
+    consoleColor: Color,
+    onClear: () -> Unit,
+    colors: MochiColors,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(consoleColor.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clickable(onClick = onClear),
+        color = Color.Transparent,
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = getConsoleIcon(consoleType),
+                contentDescription = consoleName,
+                tint = consoleColor,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "Filter: $consoleName",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.W500,
+                color = consoleColor,
+            )
+            androidx.compose.material3.Icon(
+                imageVector = Icons.Filled.Close,
                 contentDescription = "Clear filter",
                 tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
             )
         }
     }
@@ -595,11 +639,11 @@ fun FilterChipsRow(
     colors: MochiColors,
 ) {
     val consoles = listOf(
-        null to stringResource(R.string.library_filter_all),
-        ConsoleType.GAME_BOY.id to stringResource(R.string.library_filter_gb),
-        ConsoleType.GAME_BOY_COLOR.id to stringResource(R.string.library_filter_gbc),
-        ConsoleType.GAME_BOY_ADVANCE.id to stringResource(R.string.library_filter_gba),
-        ConsoleType.NINTENDO_DS.id to stringResource(R.string.library_filter_nds),
+        null to stringResource(com.mochi.emulator.features.library.R.string.library_filter_all),
+        ConsoleType.GAME_BOY.id to stringResource(com.mochi.emulator.features.library.R.string.library_filter_gb),
+        ConsoleType.GAME_BOY_COLOR.id to stringResource(com.mochi.emulator.features.library.R.string.library_filter_gbc),
+        ConsoleType.GAME_BOY_ADVANCE.id to stringResource(com.mochi.emulator.features.library.R.string.library_filter_gba),
+        ConsoleType.NINTENDO_DS.id to stringResource(com.mochi.emulator.features.library.R.string.library_filter_nds),
     )
 
     androidx.compose.foundation.lazy.LazyRow(
@@ -608,7 +652,8 @@ fun FilterChipsRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(consoles) { (consoleId, label) ->
+        items(consoles.size) { index ->
+            val (consoleId, label) = consoles[index]
             val isSelected = selectedConsole == consoleId
             val consoleColor = consoleId?.let { getConsoleColor(it, colors) } ?: colors.primary
 
@@ -658,9 +703,10 @@ fun GameGrid(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentPadding = ContentPadding(horizontal = 0.dp, vertical = 0.dp),
+        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
     ) {
-        items(games) { game ->
+        items(games.size) { index ->
+            val game = games[index]
             GameGridItem(
                 game = game,
                 onClick = { onGameClick(game) },
@@ -683,9 +729,10 @@ fun GameList(
             .fillMaxWidth()
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(1.dp),
-        contentPadding = ContentPadding(horizontal = 16.dp, vertical = 0.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
     ) {
-        items(games) { game ->
+        items(games.size) { index ->
+            val game = games[index]
             GameListItem(
                 game = game,
                 onClick = { onGameClick(game) },
@@ -714,7 +761,7 @@ fun EmptyState(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.VideogameAssetOff,
+                imageVector = Icons.Filled.VideogameAssetOff,
                 contentDescription = "No games",
                 tint = colors.outlineVariant,
                 modifier = Modifier.size(80.dp)
@@ -722,9 +769,9 @@ fun EmptyState(
 
             Text(
                 text = if (hasSearch || hasFilter) {
-                    stringResource(R.string.library_empty_search)
+                    stringResource(com.mochi.emulator.features.library.R.string.library_empty_search)
                 } else {
-                    stringResource(R.string.library_empty)
+                    stringResource(com.mochi.emulator.features.library.R.string.library_empty)
                 },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.W500,
@@ -740,9 +787,9 @@ fun EmptyState(
                     textAlign = TextAlign.Center,
                 )
 
-                androidx.compose.material3.FilledButton(
+                androidx.compose.material3.Button(
                     onClick = onClearAll,
-                    colors = androidx.compose.material3.ButtonDefaults.filledButtonColors(
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = colors.primary,
                         contentColor = colors.onPrimary,
                     )
@@ -751,46 +798,22 @@ fun EmptyState(
                 }
             } else {
                 Text(
-                    text = stringResource(R.string.home_add_games),
+                    text = stringResource(com.mochi.emulator.features.library.R.string.home_add_games),
                     fontSize = 14.sp,
                     color = colors.outline,
                     textAlign = TextAlign.Center,
                 )
 
-                androidx.compose.material3.FilledButton(
+                androidx.compose.material3.Button(
                     onClick = { /* TODO: Navigate to folder picker */ },
-                    colors = androidx.compose.material3.ButtonDefaults.filledButtonColors(
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = colors.primary,
                         contentColor = colors.onPrimary,
                     )
                 ) {
-                    Text(text = stringResource(R.string.library_add_folder))
+                    Text(text = stringResource(com.mochi.emulator.features.library.R.string.library_add_folder))
                 }
             }
         }
     }
-}
-
-fun getConsoleDisplayName(consoleType: String): String = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> "Game Boy"
-    ConsoleType.GAME_BOY_COLOR.id -> "Game Boy Color"
-    ConsoleType.GAME_BOY_ADVANCE.id -> "Game Boy Advance"
-    ConsoleType.NINTENDO_DS.id -> "Nintendo DS"
-    else -> "Unknown"
-}
-
-fun getConsoleColor(consoleType: String, colors: MochiColors): Color = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> colors.gameBoyGreen
-    ConsoleType.GAME_BOY_COLOR.id -> colors.gameBoyLightGreen
-    ConsoleType.GAME_BOY_ADVANCE.id -> colors.gbaPurple
-    ConsoleType.NINTENDO_DS.id -> colors.dsBlue
-    else -> colors.primary
-}
-
-fun getConsoleIcon(consoleType: String): androidx.compose.ui.graphics.vector.ImageVector = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> androidx.compose.material.icons.Icons.Default.VideogameAsset
-    ConsoleType.GAME_BOY_COLOR.id -> androidx.compose.material.icons.Icons.Default.ColorLens
-    ConsoleType.GAME_BOY_ADVANCE.id -> androidx.compose.material.icons.Icons.Default.SportsEsports
-    ConsoleType.NINTENDO_DS.id -> androidx.compose.material.icons.Icons.Default.TabletMac
-    else -> androidx.compose.material.icons.Icons.Default.VideogameAsset
 }

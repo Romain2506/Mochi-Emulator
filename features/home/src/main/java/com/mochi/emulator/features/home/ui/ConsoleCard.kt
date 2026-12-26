@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,10 +27,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VideogameAsset
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.TabletMac
 import com.mochi.emulator.common.model.ConsoleType
+import com.mochi.emulator.designsystem.util.getConsoleIcon
 import com.mochi.emulator.designsystem.theme.MochiColors
-import com.mochi.emulator.features.home.HomeDemoData.ConsoleInfo
+import com.mochi.emulator.features.home.model.ConsoleInfo
 
 @Composable
 fun ConsoleCard(
@@ -76,7 +82,7 @@ fun ConsoleCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = getConsoleIcon(console.consoleType),
+                        imageVector = getConsoleIcon(console.consoleType.id),
                         contentDescription = console.name,
                         tint = console.accentColor,
                         modifier = Modifier.size(32.dp)
@@ -107,11 +113,4 @@ fun ConsoleCard(
             }
         }
     }
-}
-
-fun getConsoleIcon(consoleType: ConsoleType): androidx.compose.ui.graphics.vector.ImageVector = when (consoleType) {
-    ConsoleType.GAME_BOY -> androidx.compose.material.icons.Icons.Default.VideogameAsset
-    ConsoleType.GAME_BOY_COLOR -> androidx.compose.material.icons.Icons.Default.ColorLens
-    ConsoleType.GAME_BOY_ADVANCE -> androidx.compose.material.icons.Icons.Default.SportsEsports
-    ConsoleType.NINTENDO_DS -> androidx.compose.material.icons.Icons.Default.TabletMac
 }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App -->
+    <string name="app_name">Mochi Emulator</string>
+    <string name="search">Search</string>
+    <string name="settings">Settings</string>
+
+    <!-- Home -->
+    <string name="home_continue_playing">Continue Playing</string>
+    <string name="home_recently_played">Recently Played</string>
+    <string name="home_favorites">Favorites</string>
+    <string name="home_quick_access">Quick Access</string>
+    <string name="home_statistics">Statistics</string>
+    <string name="home_total_games">Total Games</string>
+    <string name="home_total_play_time">Total Play Time</string>
+    <string name="home_scan_folders">Scan Folders</string>
+    <string name="play">Play</string>
+    <string name="favorite">Favorite</string>
+    <string name="settings_title">Settings</string>
+</resources>

@@ -1,6 +1,8 @@
 package com.mochi.emulator.features.library.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,11 +12,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,17 +33,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
-import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.designsystem.theme.MochiColors
 import com.mochi.emulator.designsystem.theme.mochiColors
-import coil3.compose.AsyncImage
-import coil3.compose.ContentScale
-import coil3.request.ImageRequest
-import coil3.transform.RoundedCornersTransformation
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.ExperimentalMaterial3Api
+import kotlin.OptIn
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GameListItem(
     game: Game,
@@ -52,9 +57,13 @@ fun GameListItem(
         modifier = modifier
             .fillMaxWidth()
             .height(72.dp)
-            .clip(RoundedCornerShape(8.dp)),
-        onClick = onClick,
-        onLongClick = onLongClick,
+            .clip(RoundedCornerShape(8.dp))
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { onLongClick() },
+                )
+            },
         colors = CardDefaults.cardColors(
             containerColor = colors.surfaceContainer,
             contentColor = colors.onSurface,
@@ -85,30 +94,6 @@ fun GameListItem(
                         contentDescription = game.title ?: game.fileName,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
-                        placeholder = {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                ConsoleIcon(
-                                    consoleType = game.consoleType,
-                                    size = 24.dp,
-                                    color = consoleColor
-                                )
-                            }
-                        },
-                        error = {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                ConsoleIcon(
-                                    consoleType = game.consoleType,
-                                    size = 24.dp,
-                                    color = consoleColor
-                                )
-                            }
-                        }
                     )
                 } else {
                     Box(
@@ -131,7 +116,7 @@ fun GameListItem(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Row(
@@ -150,8 +135,8 @@ fun GameListItem(
                     // Favorite indicator
                     if (game.isFavorite) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Favorite,
-                            contentDescription = stringResource(R.string.favorite),
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = stringResource(com.mochi.emulator.features.library.R.string.favorite),
                             tint = colors.error,
                             modifier = Modifier.size(16.dp)
                         )
@@ -204,84 +189,12 @@ fun GameListItem(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.PlayArrow,
-                    contentDescription = stringResource(R.string.play),
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(com.mochi.emulator.features.library.R.string.play),
                     tint = colors.primary,
                     modifier = Modifier.size(24.dp)
                 )
             }
         }
-    }
-}
-
-@Composable
-fun ConsoleIcon(
-    consoleType: String,
-    size: androidx.compose.ui.unit.Dp = 32.dp,
-    color: Color,
-) {
-    val icon = when (consoleType) {
-        ConsoleType.GAME_BOY.id -> androidx.compose.material.icons.Icons.Default.VideogameAsset
-        ConsoleType.GAME_BOY_COLOR.id -> androidx.compose.material.icons.Icons.Default.ColorLens
-        ConsoleType.GAME_BOY_ADVANCE.id -> androidx.compose.material.icons.Icons.Default.SportsEsports
-        ConsoleType.NINTENDO_DS.id -> androidx.compose.material.icons.Icons.Default.TabletMac
-        else -> androidx.compose.material.icons.Icons.Default.VideogameAsset
-    }
-
-    Icon(
-        imageVector = icon,
-        contentDescription = getConsoleDisplayName(consoleType),
-        tint = color,
-        modifier = Modifier.size(size)
-    )
-}
-
-fun getConsoleColor(consoleType: String, colors: MochiColors): Color = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> colors.gameBoyGreen
-    ConsoleType.GAME_BOY_COLOR.id -> colors.gameBoyLightGreen
-    ConsoleType.GAME_BOY_ADVANCE.id -> colors.gbaPurple
-    ConsoleType.NINTENDO_DS.id -> colors.dsBlue
-    else -> colors.primary
-}
-
-fun getConsoleDisplayName(consoleType: String): String = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> "Game Boy"
-    ConsoleType.GAME_BOY_COLOR.id -> "Game Boy Color"
-    ConsoleType.GAME_BOY_ADVANCE.id -> "Game Boy Advance"
-    ConsoleType.NINTENDO_DS.id -> "Nintendo DS"
-    else -> "Unknown"
-}
-
-fun getConsoleShortName(consoleType: String): String = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> "GB"
-    ConsoleType.GAME_BOY_COLOR.id -> "GBC"
-    ConsoleType.GAME_BOY_ADVANCE.id -> "GBA"
-    ConsoleType.NINTENDO_DS.id -> "NDS"
-    else -> "??"
-}
-
-fun formatPlayTime(millis: Long): String {
-    val hours = millis / (1000 * 60 * 60)
-    val minutes = (millis % (1000 * 60 * 60)) / (1000 * 60)
-    if (hours > 0) {
-        return "${hours}h ${minutes}m"
-    } else {
-        return "${minutes}m"
-    }
-}
-
-fun formatRelativeTime(timestamp: Long): String {
-    val diff = System.currentTimeMillis() - timestamp
-    val seconds = diff / 1000
-    val minutes = seconds / 60
-    val hours = minutes / 60
-    val days = hours / 24
-
-    return when {
-        seconds < 60 -> "just now"
-        minutes < 60 -> "${minutes}m ago"
-        hours < 24 -> "${hours}h ago"
-        days < 7 -> "${days}d ago"
-        else -> "${days / 7}w ago"
     }
 }

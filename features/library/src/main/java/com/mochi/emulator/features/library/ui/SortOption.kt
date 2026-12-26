@@ -1,7 +1,5 @@
 package com.mochi.emulator.features.library.ui
 
-import com.mochi.emulator.R
-
 enum class SortOption(val displayName: String) {
     ALPHA("A-Z"),
     RECENT("Recently Played"),

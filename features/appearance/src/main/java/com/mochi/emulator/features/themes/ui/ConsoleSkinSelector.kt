@@ -1,14 +1,26 @@
 package com.mochi.emulator.features.themes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.TabletAndroid
+import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -18,12 +30,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.designsystem.theme.MochiColors
 
@@ -35,8 +45,8 @@ fun ConsoleSkinSelector(
     modifier: Modifier = Modifier,
     colors: MochiColors,
 ) {
-    androidx.compose.foundation.lazy.LazyRow(
-        modifier = Modifier.fillMaxWidth(),
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(consoles) { console ->
@@ -47,18 +57,15 @@ fun ConsoleSkinSelector(
                 modifier = Modifier
                     .width(100.dp)
                     .height(100.dp)
-                    .clip(RoundedCornerShape(16.dp)),
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(if (isSelected) 2.dp else 0.dp, consoleColor, RoundedCornerShape(16.dp)),
                 onClick = { onConsoleChange(console) },
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isSelected) consoleColor.copy(alpha = 0.15f) else colors.surfaceContainer,
+                    containerColor = if (isSelected) Color(consoleColor.red, consoleColor.green, consoleColor.blue, 0.15f) else colors.surfaceContainer,
                     contentColor = if (isSelected) consoleColor else colors.onSurface,
                 ),
                 shape = RoundedCornerShape(16.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 2.dp),
-                border = if (isSelected)
-                    androidx.compose.ui.graphics.Outline.BorderStroke(2.dp, consoleColor)
-                else
-                    null,
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -89,26 +96,26 @@ fun ConsoleSkinSelector(
                         Text(
                             text = console.displayName,
                             fontSize = 10.sp,
-                            color = if (isSelected) consoleColor.copy(alpha = 0.8f) else colors.onSurfaceVariant,
+                            color = if (isSelected) Color(consoleColor.red, consoleColor.green, consoleColor.blue, 0.8f) else colors.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                         )
+                    }
 
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = -4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.CheckCircle,
-                                    contentDescription = "Selected",
-                                    tint = consoleColor,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                    // Selected indicator - direct child of Box for align to work
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = -4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = "Selected",
+                                tint = consoleColor,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
@@ -125,8 +132,8 @@ fun getConsoleColor(consoleType: ConsoleType, colors: MochiColors): Color = when
 }
 
 fun getConsoleIcon(consoleType: ConsoleType): androidx.compose.ui.graphics.vector.ImageVector = when (consoleType) {
-    ConsoleType.GAME_BOY -> androidx.compose.material.icons.Icons.Default.VideogameAsset
-    ConsoleType.GAME_BOY_COLOR -> androidx.compose.material.icons.Icons.Default.ColorLens
-    ConsoleType.GAME_BOY_ADVANCE -> androidx.compose.material.icons.Icons.Default.SportsEsports
-    ConsoleType.NINTENDO_DS -> androidx.compose.material.icons.Icons.Default.TabletMac
+    ConsoleType.GAME_BOY -> Icons.Filled.VideogameAsset
+    ConsoleType.GAME_BOY_COLOR -> Icons.Filled.Palette
+    ConsoleType.GAME_BOY_ADVANCE -> Icons.Filled.SportsEsports
+    ConsoleType.NINTENDO_DS -> Icons.Filled.TabletAndroid
 }

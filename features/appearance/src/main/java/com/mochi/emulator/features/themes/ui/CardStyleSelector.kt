@@ -1,13 +1,19 @@
 package com.mochi.emulator.features.themes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
 import com.mochi.emulator.designsystem.theme.MochiColors
 
 @Composable
@@ -33,16 +38,16 @@ fun CardStyleSelector(
     colors: MochiColors,
 ) {
     val styles = listOf(
-        0 to "Default" to "Standard elevated cards",
-        1 to "Rounded" to "Extra rounded corners",
-        2 to "Sharp" to "Sharp angular corners",
-        3 to "Outlined" to "Border outline style",
-        4 to "Elevated" to "High elevation shadow",
-        5 to "Flat" to "Minimal flat design",
+        Triple(0, "Default", "Standard elevated cards"),
+        Triple(1, "Rounded", "Extra rounded corners"),
+        Triple(2, "Sharp", "Sharp angular corners"),
+        Triple(3, "Outlined", "Border outline style"),
+        Triple(4, "Elevated", "High elevation shadow"),
+        Triple(5, "Flat", "Minimal flat design"),
     )
 
-    androidx.compose.foundation.lazy.LazyRow(
-        modifier = Modifier.fillMaxWidth(),
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(styles) { (id, name, description) ->
@@ -52,7 +57,8 @@ fun CardStyleSelector(
                 modifier = Modifier
                     .width(120.dp)
                     .height(100.dp)
-                    .clip(RoundedCornerShape(12.dp)),
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(if (isSelected) 2.dp else 0.dp, colors.primary, RoundedCornerShape(12.dp)),
                 onClick = { onStyleChange(id) },
                 colors = CardDefaults.cardColors(
                     containerColor = if (isSelected) colors.primaryContainer else colors.surfaceContainer,
@@ -60,10 +66,6 @@ fun CardStyleSelector(
                 ),
                 shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 1.dp),
-                border = if (isSelected)
-                    androidx.compose.ui.graphics.Outline.BorderStroke(2.dp, colors.primary)
-                else
-                    null,
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -103,7 +105,7 @@ fun CardStyleSelector(
                         Text(
                             text = description,
                             fontSize = 9.sp,
-                            color = if (isSelected) colors.primary.copy(alpha = 0.8f) else colors.onSurfaceVariant,
+                            color = if (isSelected) Color(colors.primary.red, colors.primary.green, colors.primary.blue, 0.8f) else colors.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 8.dp),

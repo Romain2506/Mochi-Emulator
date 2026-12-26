@@ -7,12 +7,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Numbers
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import com.mochi.emulator.features.gamedetails.R
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.designsystem.theme.MochiColors
 
@@ -58,7 +71,7 @@ fun MetadataSection(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Info,
+                        imageVector = Icons.Filled.Info,
                         contentDescription = stringResource(R.string.game_details_info),
                         tint = consoleColor,
                         modifier = Modifier.size(20.dp)
@@ -75,7 +88,7 @@ fun MetadataSection(
 
             // Metadata rows
             MetadataRow(
-                icon = androidx.compose.material.icons.Icons.Default.Tag,
+                icon = Icons.Filled.Tag,
                 label = stringResource(R.string.game_details_region),
                 value = game.region ?: "Unknown",
                 colors = colors
@@ -84,7 +97,7 @@ fun MetadataSection(
             if (game.developer != null) {
                 Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
                 MetadataRow(
-                    icon = androidx.compose.material.icons.Icons.Default.Code,
+                    icon = Icons.Filled.Code,
                     label = stringResource(R.string.game_details_developer),
                     value = game.developer!!,
                     colors = colors
@@ -94,7 +107,7 @@ fun MetadataSection(
             if (game.publisher != null) {
                 Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
                 MetadataRow(
-                    icon = androidx.compose.material.icons.Icons.Default.Business,
+                    icon = Icons.Filled.Business,
                     label = stringResource(R.string.game_details_publisher),
                     value = game.publisher!!,
                     colors = colors
@@ -104,7 +117,7 @@ fun MetadataSection(
             if (game.releaseDate != null) {
                 Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
                 MetadataRow(
-                    icon = androidx.compose.material.icons.Icons.Default.CalendarMonth,
+                    icon = Icons.Filled.CalendarMonth,
                     label = stringResource(R.string.game_details_release_date),
                     value = game.releaseDate!!,
                     colors = colors
@@ -114,7 +127,7 @@ fun MetadataSection(
             if (game.genre != null) {
                 Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
                 MetadataRow(
-                    icon = androidx.compose.material.icons.Icons.Default.Category,
+                    icon = Icons.Filled.Category,
                     label = stringResource(R.string.game_details_genre),
                     value = game.genre!!,
                     colors = colors
@@ -124,7 +137,7 @@ fun MetadataSection(
             if (game.players > 1) {
                 Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
                 MetadataRow(
-                    icon = androidx.compose.material.icons.Icons.Default.Group,
+                    icon = Icons.Filled.Group,
                     label = stringResource(R.string.game_details_players),
                     value = "${game.players} players",
                     colors = colors
@@ -134,7 +147,7 @@ fun MetadataSection(
             if (game.serial != null) {
                 Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
                 MetadataRow(
-                    icon = androidx.compose.material.icons.Icons.Default.Numbers,
+                    icon = Icons.Filled.Numbers,
                     label = stringResource(R.string.game_details_serial),
                     value = game.serial!!,
                     colors = colors
@@ -143,7 +156,7 @@ fun MetadataSection(
 
             Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
             MetadataRow(
-                icon = androidx.compose.material.icons.Icons.Default.Storage,
+                icon = Icons.Filled.Storage,
                 label = stringResource(R.string.game_details_file_size),
                 value = formatFileSize(game.fileSize),
                 colors = colors
@@ -151,7 +164,7 @@ fun MetadataSection(
 
             Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
             MetadataRow(
-                icon = androidx.compose.material.icons.Icons.Default.Fingerprint,
+                icon = Icons.Filled.Fingerprint,
                 label = "CRC32",
                 value = game.crc32 ?: "N/A",
                 colors = colors
@@ -160,7 +173,7 @@ fun MetadataSection(
             if (game.md5 != null) {
                 Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
                 MetadataRow(
-                    icon = androidx.compose.material.icons.Icons.Default.Fingerprint,
+                    icon = Icons.Filled.Fingerprint,
                     label = "MD5",
                     value = game.md5!!,
                     colors = colors
@@ -170,7 +183,7 @@ fun MetadataSection(
             if (game.sha1 != null) {
                 Divider(color = colors.outlineVariant, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
                 MetadataRow(
-                    icon = androidx.compose.material.icons.Icons.Default.Fingerprint,
+                    icon = Icons.Filled.Fingerprint,
                     label = "SHA-1",
                     value = game.sha1!!,
                     colors = colors
@@ -230,7 +243,7 @@ fun MetadataRow(
         // Copy button
         androidx.compose.material3.IconButton(onClick = { /* Copy to clipboard */ }) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.ContentCopy,
+                imageVector = Icons.Filled.ContentCopy,
                 contentDescription = "Copy $label",
                 tint = colors.outline,
                 modifier = Modifier.size(20.dp)

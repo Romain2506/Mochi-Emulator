@@ -39,7 +39,6 @@ fun StatisticsCard(
         modifier = modifier
             .fillMaxWidth()
             .height(80.dp)
-            .weight(1f)
             .clip(RoundedCornerShape(12.dp)),
         colors = CardDefaults.cardColors(
             containerColor = colors.surfaceContainer,

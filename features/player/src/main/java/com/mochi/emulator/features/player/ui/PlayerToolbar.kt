@@ -23,9 +23,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Camera
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.VideogameAsset
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.TabletMac
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.designsystem.theme.MochiColors
+import com.mochi.emulator.designsystem.util.getConsoleDisplayName
+import com.mochi.emulator.designsystem.util.getConsoleIcon
 
 @Composable
 fun PlayerToolbar(
@@ -107,7 +118,7 @@ fun PlayerToolbar(
                     // Screenshot
                     IconButton(onClick = onScreenshot) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Camera,
+                            imageVector = Icons.Filled.Camera,
                             contentDescription = stringResource(R.string.player_screenshot),
                             tint = colors.onSurface,
                         )
@@ -117,9 +128,9 @@ fun PlayerToolbar(
                     IconButton(onClick = onPause) {
                         Icon(
                             imageVector = if (isPaused)
-                                androidx.compose.material.icons.Icons.Default.PlayArrow
+                                Icons.Filled.PlayArrow
                             else
-                                androidx.compose.material.icons.Icons.Default.Pause,
+                                Icons.Filled.Pause,
                             contentDescription = if (isPaused) stringResource(R.string.player_resume) else stringResource(R.string.player_pause),
                             tint = colors.onSurface,
                         )
@@ -128,7 +139,7 @@ fun PlayerToolbar(
                     // Menu
                     IconButton(onClick = onMenu) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Menu,
+                            imageVector = Icons.Filled.Menu,
                             contentDescription = "Menu",
                             tint = colors.onSurface,
                         )
@@ -137,7 +148,7 @@ fun PlayerToolbar(
                     // Close
                     IconButton(onClick = onClose) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Close,
+                            imageVector = Icons.Filled.Close,
                             contentDescription = stringResource(R.string.player_close),
                             tint = colors.error,
                         )
@@ -146,20 +157,4 @@ fun PlayerToolbar(
             }
         }
     }
-}
-
-fun getConsoleDisplayName(consoleType: String): String = when (consoleType) {
-    "gb" -> "Game Boy"
-    "gbc" -> "Game Boy Color"
-    "gba" -> "Game Boy Advance"
-    "nds" -> "Nintendo DS"
-    else -> "Unknown"
-}
-
-fun getConsoleIcon(consoleType: String): androidx.compose.ui.graphics.vector.ImageVector = when (consoleType) {
-    "gb" -> androidx.compose.material.icons.Icons.Default.VideogameAsset
-    "gbc" -> androidx.compose.material.icons.Icons.Default.ColorLens
-    "gba" -> androidx.compose.material.icons.Icons.Default.SportsEsports
-    "nds" -> androidx.compose.material.icons.Icons.Default.TabletMac
-    else -> androidx.compose.material.icons.Icons.Default.VideogameAsset
 }

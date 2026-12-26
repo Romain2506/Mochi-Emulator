@@ -1,13 +1,17 @@
 package com.mochi.emulator.features.themes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.designsystem.theme.MochiColors
 
@@ -32,20 +35,20 @@ fun ControllerPreview(
     modifier: Modifier = Modifier,
     colors: MochiColors,
 ) {
-    val consoleColor = getConsoleColor(consoleType, colors)
+    val consoleColor = getPreviewConsoleColor(consoleType, colors)
 
     Card(
         modifier = modifier
             .fillMaxWidth()
             .height(200.dp)
-            .clip(RoundedCornerShape(16.dp)),
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Color(consoleColor.red, consoleColor.green, consoleColor.blue, 0.3f), RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(
-            containerColor = consoleColor.copy(alpha = 0.1f),
+            containerColor = Color(consoleColor.red, consoleColor.green, consoleColor.blue, 0.1f),
             contentColor = colors.onSurface,
         ),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        border = androidx.compose.ui.graphics.Outline.BorderStroke(1.dp, consoleColor.copy(alpha = 0.3f)),
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -192,7 +195,7 @@ fun GBAControllerPreview(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 16.dp, horizontal = 24.dp),
+                        .padding(top = 16.dp, start = 24.dp, end = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     ButtonPreview(label = "L", color = color, size = 32.dp, isRound = true)
@@ -398,7 +401,7 @@ fun ButtonPreview(
     }
 }
 
-fun getConsoleColor(consoleType: ConsoleType, colors: MochiColors): Color = when (consoleType) {
+private fun getPreviewConsoleColor(consoleType: ConsoleType, colors: MochiColors): Color = when (consoleType) {
     ConsoleType.GAME_BOY -> colors.gameBoyGreen
     ConsoleType.GAME_BOY_COLOR -> colors.gameBoyLightGreen
     ConsoleType.GAME_BOY_ADVANCE -> colors.gbaPurple

@@ -27,7 +27,8 @@ android {
         jvmTarget = "17"
         freeCompilerArgs = listOf(
             "-opt-in=kotlin.RequiresOptIn",
-            "-opt-in=kotlinx.serialization.ExperimentalSerializationApi"
+            "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api"
         )
     }
 
@@ -37,7 +38,7 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
+    val composeBom = platform("androidx.compose:compose-bom:2025.08.00")
 
     implementation(composeBom)
     implementation(project(":core:common"))
@@ -51,11 +52,23 @@ dependencies {
     implementation(project(":core:themes"))
     implementation(project(":core:multiplayer"))
 
+    // Compose (versions from BOM)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.runtime:runtime")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.animation:animation")
+    implementation("androidx.compose.animation:animation-graphics")
+
     // Navigation
     implementation("androidx.navigation:navigation-compose:2.7.7")
 
     // Coil for images
     implementation("io.coil-kt:coil-compose:2.6.0")
+
+    // Material Icons (from Compose BOM)
+    implementation("androidx.compose.material:material-icons-extended")
 
     // Coroutines & Flow
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

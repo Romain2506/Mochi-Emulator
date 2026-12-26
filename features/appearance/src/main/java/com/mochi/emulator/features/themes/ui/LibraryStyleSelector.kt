@@ -1,17 +1,22 @@
 package com.mochi.emulator.features.themes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
 import com.mochi.emulator.designsystem.theme.MochiColors
 
 @Composable
@@ -33,13 +37,13 @@ fun LibraryStyleSelector(
     colors: MochiColors,
 ) {
     val styles = listOf(
-        0 to "Grid" to "Standard grid layout",
-        1 to "List" to "Compact list view",
-        2 to "Compact" to "Dense information",
-        3 to "Cover Flow" to "3D cover carousel",
+        Triple(0, "Grid", "Standard grid layout"),
+        Triple(1, "List", "Compact list view"),
+        Triple(2, "Compact", "Dense information"),
+        Triple(3, "Cover Flow", "3D cover carousel"),
     )
 
-    androidx.compose.foundation.lazy.LazyRow(
+    LazyRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -50,7 +54,8 @@ fun LibraryStyleSelector(
                 modifier = Modifier
                     .width(130.dp)
                     .height(100.dp)
-                    .clip(RoundedCornerShape(12.dp)),
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(if (isSelected) 2.dp else 0.dp, colors.primary, RoundedCornerShape(12.dp)),
                 onClick = { onStyleChange(id) },
                 colors = CardDefaults.cardColors(
                     containerColor = if (isSelected) colors.primaryContainer else colors.surfaceContainer,
@@ -58,10 +63,6 @@ fun LibraryStyleSelector(
                 ),
                 shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 1.dp),
-                border = if (isSelected)
-                    androidx.compose.ui.graphics.Outline.BorderStroke(2.dp, colors.primary)
-                else
-                    null,
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),

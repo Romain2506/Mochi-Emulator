@@ -1,6 +1,8 @@
 package com.mochi.emulator.features.library.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,9 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Chip
-import androidx.compose.material3.ChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,35 +34,41 @@ fun ConsoleFilterChip(
     modifier: Modifier = Modifier,
     colors: MochiColors,
 ) {
-    Chip(
-        modifier = modifier,
-        onClick = onClick,
-        selected = isSelected,
-        onCloseRequest = null,
-        leadingIcon = {
-            if (label != stringResource(com.mochi.emulator.R.string.library_filter_all)) {
-                // Show console icon for specific consoles
-                // We'll skip the icon for "All" filter
-            }
-        },
-        colors = ChipDefaults.filterChipColors(
-            containerColor = if (isSelected) color.copy(alpha = 0.2f) else colors.surfaceContainerHigh,
-            selectedContainerColor = color.copy(alpha = 0.2f),
-            labelColor = if (isSelected) color else colors.onSurface,
-            selectedLabelColor = color,
-            leadingIconColor = if (isSelected) color else colors.onSurfaceVariant,
-        ),
+    // Custom filter chip implementation since Chip/FilterChip are private in Material3
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (isSelected) color.copy(alpha = 0.2f) else colors.surfaceContainerHigh,
+                RoundedCornerShape(16.dp)
+            )
+            .border(
+                if (isSelected) 1.5.dp else 0.dp,
+                if (isSelected) color else Color.Transparent,
+                RoundedCornerShape(16.dp)
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clickable(onClick = onClick),
+        color = Color.Transparent,
         shape = RoundedCornerShape(16.dp),
-        border = if (isSelected)
-            androidx.compose.ui.graphics.Outline.BorderStroke(1.5.dp, color)
-        else
-            null,
     ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.W500,
-            maxLines = 1,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Show console icon for specific consoles (skip for "All" filter)
+            if (label != stringResource(com.mochi.emulator.features.library.R.string.library_filter_all)) {
+                // Could add console icon here if needed
+            }
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.W500,
+                maxLines = 1,
+                color = if (isSelected) color else colors.onSurface,
+            )
+        }
     }
 }

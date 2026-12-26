@@ -1,6 +1,9 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.mochi.emulator.features.gamedetails
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Chip
 import androidx.compose.material3.Divider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,12 +27,32 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TabletMac
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -36,11 +61,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import coil.compose.rememberAsyncImagePainter
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.designsystem.theme.MochiColors
 import com.mochi.emulator.designsystem.theme.mochiColors
+import com.mochi.emulator.designsystem.util.getConsoleColor
+import com.mochi.emulator.designsystem.util.getConsoleDisplayName
+import com.mochi.emulator.designsystem.util.getConsoleIcon
 import com.mochi.emulator.features.gamedetails.ui.InfoRow
 import com.mochi.emulator.features.gamedetails.ui.MetadataSection
 import com.mochi.emulator.features.gamedetails.ui.SaveStatesSection
@@ -79,7 +107,7 @@ fun GameDetailsScreen(
                 navigationIcon = {
                     androidx.compose.material3.IconButton(onClick = { /* Navigate back */ }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.ArrowBack,
+                            imageVector = Icons.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back),
                             tint = colors.onSurface
                         )
@@ -90,9 +118,9 @@ fun GameDetailsScreen(
                     IconButton(onClick = onFavoriteClick) {
                         Icon(
                             imageVector = if (game.isFavorite)
-                                androidx.compose.material.icons.Icons.Default.Favorite
+                                Icons.Filled.Favorite
                             else
-                                androidx.compose.material.icons.Icons.Default.FavoriteBorder,
+                                Icons.Filled.FavoriteBorder,
                             contentDescription = if (game.isFavorite) stringResource(R.string.game_details_unfavorite) else stringResource(R.string.game_details_favorite),
                             tint = if (game.isFavorite) colors.error else colors.onSurfaceVariant
                         )
@@ -101,7 +129,7 @@ fun GameDetailsScreen(
                     // More options
                     androidx.compose.material3.IconButton(onClick = { /* Show menu */ }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.MoreVert,
+                            imageVector = Icons.Filled.MoreVert,
                             contentDescription = "More options",
                             tint = colors.onSurface
                         )
@@ -119,7 +147,7 @@ fun GameDetailsScreen(
                     .fillMaxSize()
                     .padding(bottom = 100.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = androidx.compose.foundation.lazy.layout.ContentPadding(horizontal = 16.dp, vertical = 16.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 16.dp),
             ) {
                 // Cover and play button
                 item {
@@ -203,12 +231,11 @@ fun GameHeader(
                 .clip(RoundedCornerShape(12.dp))
         ) {
             if (game.coverPath != null && game.coverPath!!.isNotBlank()) {
+                val painter = coil.compose.rememberAsyncImagePainter(
+                    game.coverPath!!,
+                )
                 androidx.compose.foundation.Image(
-                    painter = coil3.compose.rememberAsyncImagePainter(
-                        game.coverPath!!,
-                        placeholder = { /* placeholder */ },
-                        error = { /* error */ },
-                    ),
+                    painter = painter,
                     contentDescription = game.title ?: game.fileName,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -239,12 +266,12 @@ fun GameHeader(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Play/Resume button
-            androidx.compose.material3.FilledButton(
+            Button(
                 onClick = onPlayClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                colors = androidx.compose.material3.ButtonDefaults.filledButtonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = consoleColor,
                     contentColor = colors.onPrimary,
                 ),
@@ -254,7 +281,7 @@ fun GameHeader(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.PlayArrow,
+                        imageVector = Icons.Filled.PlayArrow,
                         contentDescription = stringResource(R.string.play),
                         tint = colors.onPrimary,
                         modifier = Modifier.size(24.dp).padding(end = 8.dp)
@@ -273,21 +300,21 @@ fun GameHeader(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 InfoRow(
-                    icon = androidx.compose.material.icons.Icons.Default.Timer,
+                    icon = Icons.Filled.Timer,
                     label = "Play Time",
                     value = formatPlayTime(game.playTime),
                     color = colors.primary,
                     colors = colors
                 )
                 InfoRow(
-                    icon = androidx.compose.material.icons.Icons.Default.CalendarToday,
+                    icon = Icons.Filled.CalendarToday,
                     label = "Last Played",
                     value = if (game.lastPlayed > 0) formatRelativeTime(game.lastPlayed) else "Never",
                     color = colors.secondary,
                     colors = colors
                 )
                 InfoRow(
-                    icon = androidx.compose.material.icons.Icons.Default.Star,
+                    icon = Icons.Filled.Star,
                     label = "Rating",
                     value = "★★★★☆",
                     color = colors.tertiary,
@@ -310,70 +337,83 @@ fun GameBadges(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Console badge
-        Chip(
+        BadgeChip(
             onClick = { /* Filter by console */ },
-            label = { Text(text = getConsoleDisplayName(game.consoleType)) },
-            leadingIcon = {
-                Icon(
-                    imageVector = getConsoleIcon(game.consoleType),
-                    contentDescription = getConsoleDisplayName(game.consoleType),
-                    tint = consoleColor,
-                )
-            },
-            colors = androidx.compose.material3.ChipDefaults.chipColors(
-                containerColor = consoleColor.copy(alpha = 0.15f),
-                labelColor = consoleColor,
-                leadingIconColor = consoleColor,
-            ),
-            shape = RoundedCornerShape(16.dp),
+            label = getConsoleDisplayName(game.consoleType),
+            leadingIcon = getConsoleIcon(game.consoleType),
+            iconTint = consoleColor,
+            containerColor = consoleColor.copy(alpha = 0.15f),
+            labelColor = consoleColor,
+            colors = colors,
         )
 
         // Region
         if (game.region != null) {
-            Chip(
+            BadgeChip(
                 onClick = { /* Filter by region */ },
-                label = { Text(text = game.region!!) },
-                colors = androidx.compose.material3.ChipDefaults.chipColors(
-                    containerColor = colors.surfaceContainerHigh,
-                    labelColor = colors.onSurfaceVariant,
-                ),
-                shape = RoundedCornerShape(16.dp),
+                label = game.region!!,
+                containerColor = colors.surfaceContainerHigh,
+                labelColor = colors.onSurfaceVariant,
+                colors = colors,
             )
         }
 
         // Genre
         if (game.genre != null) {
-            Chip(
+            BadgeChip(
                 onClick = { /* Filter by genre */ },
-                label = { Text(text = game.genre!!) },
-                colors = androidx.compose.material3.ChipDefaults.chipColors(
-                    containerColor = colors.surfaceContainerHigh,
-                    labelColor = colors.onSurfaceVariant,
-                ),
-                shape = RoundedCornerShape(16.dp),
+                label = game.genre!!,
+                containerColor = colors.surfaceContainerHigh,
+                labelColor = colors.onSurfaceVariant,
+                colors = colors,
             )
         }
 
         // Favorite
-        Chip(
+        BadgeChip(
             onClick = onFavoriteClick,
-            label = { Text(text = if (game.isFavorite) "Favorite" else "Not Favorite") },
-            leadingIcon = {
-                Icon(
-                    imageVector = if (game.isFavorite)
-                        androidx.compose.material.icons.Icons.Default.Favorite
-                    else
-                        androidx.compose.material.icons.Icons.Default.FavoriteBorder,
-                    contentDescription = if (game.isFavorite) "Favorite" else "Not Favorite",
-                    tint = if (game.isFavorite) colors.error else colors.onSurfaceVariant,
-                )
-            },
-            colors = androidx.compose.material3.ChipDefaults.chipColors(
-                containerColor = if (game.isFavorite) colors.error.copy(alpha = 0.15f) else colors.surfaceContainerHigh,
-                labelColor = if (game.isFavorite) colors.error else colors.onSurfaceVariant,
-                leadingIconColor = if (game.isFavorite) colors.error else colors.onSurfaceVariant,
-            ),
-            shape = RoundedCornerShape(16.dp),
+            label = if (game.isFavorite) "Favorite" else "Not Favorite",
+            leadingIcon = if (game.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            iconTint = if (game.isFavorite) colors.error else colors.onSurfaceVariant,
+            containerColor = if (game.isFavorite) colors.error.copy(alpha = 0.15f) else colors.surfaceContainerHigh,
+            labelColor = if (game.isFavorite) colors.error else colors.onSurfaceVariant,
+            colors = colors,
+        )
+    }
+}
+
+@Composable
+fun BadgeChip(
+    onClick: () -> Unit,
+    label: String,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    iconTint: Color? = null,
+    containerColor: Color,
+    labelColor: Color,
+    colors: MochiColors,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .background(containerColor, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leadingIcon?.let { icon ->
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint ?: labelColor,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.W500,
+            color = labelColor,
         )
     }
 }
@@ -433,7 +473,7 @@ fun ActionsSection(
             modifier = Modifier.fillMaxWidth(),
         ) {
             ActionRow(
-                icon = androidx.compose.material.icons.Icons.Default.Save,
+                icon = Icons.Filled.Save,
                 title = stringResource(R.string.game_details_save_states),
                 subtitle = "Manage save states",
                 onClick = { /* Save states */ },
@@ -446,7 +486,7 @@ fun ActionsSection(
             )
 
             ActionRow(
-                icon = androidx.compose.material.icons.Icons.Default.Storage,
+                icon = Icons.Filled.Storage,
                 title = stringResource(R.string.game_details_saves),
                 subtitle = "Manage battery saves",
                 onClick = { /* Saves */ },
@@ -459,7 +499,7 @@ fun ActionsSection(
             )
 
             ActionRow(
-                icon = androidx.compose.material.icons.Icons.Default.Tune,
+                icon = Icons.Filled.Tune,
                 title = stringResource(R.string.game_details_settings),
                 subtitle = "Game-specific settings",
                 onClick = onSettingsClick,
@@ -472,7 +512,7 @@ fun ActionsSection(
             )
 
             ActionRow(
-                icon = androidx.compose.material.icons.Icons.Default.Image,
+                icon = Icons.Filled.Image,
                 title = stringResource(R.string.game_details_change_cover),
                 subtitle = "Change cover art",
                 onClick = { /* Change cover */ },
@@ -485,7 +525,7 @@ fun ActionsSection(
             )
 
             ActionRow(
-                icon = androidx.compose.material.icons.Icons.Default.Delete,
+                icon = Icons.Filled.Delete,
                 title = stringResource(R.string.game_details_delete),
                 subtitle = "Remove from library",
                 isDestructive = true,
@@ -512,9 +552,7 @@ fun ActionRow(
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .fillMaxSize()
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-            .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectTapGestures(onTap = onClick)
-            },
+            .clickable(onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -554,36 +592,12 @@ fun ActionRow(
         }
 
         Icon(
-            imageVector = androidx.compose.material.icons.Icons.Default.ChevronRight,
+            imageVector = Icons.Filled.ChevronRight,
             contentDescription = "Navigate",
             tint = colors.outline,
             modifier = Modifier.size(20.dp)
         )
     }
-}
-
-fun getConsoleColor(consoleType: String, colors: MochiColors): Color = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> colors.gameBoyGreen
-    ConsoleType.GAME_BOY_COLOR.id -> colors.gameBoyLightGreen
-    ConsoleType.GAME_BOY_ADVANCE.id -> colors.gbaPurple
-    ConsoleType.NINTENDO_DS.id -> colors.dsBlue
-    else -> colors.primary
-}
-
-fun getConsoleDisplayName(consoleType: String): String = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> "Game Boy"
-    ConsoleType.GAME_BOY_COLOR.id -> "Game Boy Color"
-    ConsoleType.GAME_BOY_ADVANCE.id -> "Game Boy Advance"
-    ConsoleType.NINTENDO_DS.id -> "Nintendo DS"
-    else -> "Unknown"
-}
-
-fun getConsoleIcon(consoleType: String): androidx.compose.ui.graphics.vector.ImageVector = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> androidx.compose.material.icons.Icons.Default.VideogameAsset
-    ConsoleType.GAME_BOY_COLOR.id -> androidx.compose.material.icons.Icons.Default.ColorLens
-    ConsoleType.GAME_BOY_ADVANCE.id -> androidx.compose.material.icons.Icons.Default.SportsEsports
-    ConsoleType.NINTENDO_DS.id -> androidx.compose.material.icons.Icons.Default.TabletMac
-    else -> androidx.compose.material.icons.Icons.Default.VideogameAsset
 }
 
 fun formatPlayTime(millis: Long): String {

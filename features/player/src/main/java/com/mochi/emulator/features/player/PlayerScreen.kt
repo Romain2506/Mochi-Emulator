@@ -1,4 +1,10 @@
 package com.mochi.emulator.features.player
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,13 +37,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VideogameAsset
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.TabletMac
+import com.mochi.emulator.features.player.R
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.designsystem.theme.MochiColors
 import com.mochi.emulator.designsystem.theme.mochiColors
 import com.mochi.emulator.features.player.ui.ControllerOverlay
-import com.mochi.emulator.features.player.ui.GameScreenView
+
 import com.mochi.emulator.features.player.ui.PlayerMenu
 import com.mochi.emulator.features.player.ui.PlayerToolbar
 
@@ -139,7 +150,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
-                        androidx.compose.foundation.gestures.detectTapGestures(
+                        detectTapGestures(
                             onTap = { showToolbar = !showToolbar },
                             onDoubleTap = { /* Fast forward toggle */ }
                         )
@@ -254,9 +265,9 @@ fun getConsoleDisplayName(consoleType: String): String = when (consoleType) {
 }
 
 fun getConsoleIcon(consoleType: String): androidx.compose.ui.graphics.vector.ImageVector = when (consoleType) {
-    ConsoleType.GAME_BOY.id -> androidx.compose.material.icons.Icons.Default.VideogameAsset
-    ConsoleType.GAME_BOY_COLOR.id -> androidx.compose.material.icons.Icons.Default.ColorLens
-    ConsoleType.GAME_BOY_ADVANCE.id -> androidx.compose.material.icons.Icons.Default.SportsEsports
-    ConsoleType.NINTENDO_DS.id -> androidx.compose.material.icons.Icons.Default.TabletMac
-    else -> androidx.compose.material.icons.Icons.Default.VideogameAsset
+    ConsoleType.GAME_BOY.id -> Icons.Filled.VideogameAsset
+    ConsoleType.GAME_BOY_COLOR.id -> Icons.Filled.ColorLens
+    ConsoleType.GAME_BOY_ADVANCE.id -> Icons.Filled.SportsEsports
+    ConsoleType.NINTENDO_DS.id -> Icons.Filled.TabletMac
+    else -> Icons.Filled.VideogameAsset
 }

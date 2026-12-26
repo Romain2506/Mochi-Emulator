@@ -1,4 +1,8 @@
 package com.mochi.emulator.features.player.ui
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,11 +32,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.Camera
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.ChevronRight
+import com.mochi.emulator.features.player.R
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.designsystem.theme.MochiColors
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun PlayerMenu(
     game: Game,
     consoleColor: Color,
@@ -53,8 +74,12 @@ fun PlayerMenu(
     modifier: Modifier = Modifier,
     colors: MochiColors,
 ) {
-    androidx.compose.material3.ModalBottomSheetLayout(
-        sheetContent = {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onClose,
+        modifier = modifier,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = colors.surfaceContainer,
+        content = {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -100,7 +125,7 @@ fun PlayerMenu(
 
                         IconButton(onClick = onClose) {
                             Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.Close,
+                                imageVector = Icons.Filled.Close,
                                 contentDescription = stringResource(R.string.close),
                                 tint = colors.onSurfaceVariant,
                             )
@@ -122,9 +147,9 @@ fun PlayerMenu(
                         // Resume/Pause
                         MenuItem(
                             icon = if (isPaused)
-                                androidx.compose.material.icons.Icons.Default.PlayArrow
+                                Icons.Filled.PlayArrow
                             else
-                                androidx.compose.material.icons.Icons.Default.Pause,
+                                Icons.Filled.Pause,
                             title = if (isPaused) stringResource(R.string.player_resume) else stringResource(R.string.player_pause),
                             subtitle = if (isPaused) "Resume game" else "Pause game",
                             color = consoleColor,
@@ -139,7 +164,7 @@ fun PlayerMenu(
 
                         // Save state
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.Save,
+                            icon = Icons.Filled.Save,
                             title = stringResource(R.string.player_save_state),
                             subtitle = "Create a new save state",
                             color = colors.primary,
@@ -154,7 +179,7 @@ fun PlayerMenu(
 
                         // Load state
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.FolderOpen,
+                            icon = Icons.Filled.FolderOpen,
                             title = stringResource(R.string.player_load_state),
                             subtitle = "Load a previous save state",
                             color = colors.secondary,
@@ -169,7 +194,7 @@ fun PlayerMenu(
 
                         // Quick save
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.FlashOn,
+                            icon = Icons.Filled.FlashOn,
                             title = stringResource(R.string.player_quick_save),
                             subtitle = "Quick save to slot 1",
                             color = colors.tertiary,
@@ -184,7 +209,7 @@ fun PlayerMenu(
 
                         // Quick load
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.Bolt,
+                            icon = Icons.Filled.Bolt,
                             title = stringResource(R.string.player_quick_load),
                             subtitle = "Quick load from slot 1",
                             color = colors.tertiary,
@@ -199,7 +224,7 @@ fun PlayerMenu(
 
                         // Rewind
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.Replay,
+                            icon = Icons.Filled.Replay,
                             title = stringResource(R.string.player_rewind),
                             subtitle = "Rewind game by a few seconds",
                             color = colors.info,
@@ -214,7 +239,7 @@ fun PlayerMenu(
 
                         // Fast forward
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.FastForward,
+                            icon = Icons.Filled.FastForward,
                             title = stringResource(R.string.player_fast_forward),
                             subtitle = "Speed up emulation",
                             color = colors.warning,
@@ -229,7 +254,7 @@ fun PlayerMenu(
 
                         // Screenshot
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.Camera,
+                            icon = Icons.Filled.Camera,
                             title = stringResource(R.string.player_screenshot),
                             subtitle = "Capture current screen",
                             color = colors.success,
@@ -244,7 +269,7 @@ fun PlayerMenu(
 
                         // Settings
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.Tune,
+                            icon = Icons.Filled.Tune,
                             title = stringResource(R.string.player_settings),
                             subtitle = "Game and emulator settings",
                             color = colors.outline,
@@ -259,7 +284,7 @@ fun PlayerMenu(
 
                         // Controller
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.Gamepad,
+                            icon = Icons.Filled.Gamepad,
                             title = stringResource(R.string.player_controller),
                             subtitle = "Show on-screen controller",
                             color = consoleColor,
@@ -274,7 +299,7 @@ fun PlayerMenu(
 
                         // Cheats
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.AutoFixHigh,
+                            icon = Icons.Filled.AutoFixHigh,
                             title = stringResource(R.string.player_cheats),
                             subtitle = "Manage cheat codes",
                             color = colors.error,
@@ -289,7 +314,7 @@ fun PlayerMenu(
 
                         // Reset
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.RestartAlt,
+                            icon = Icons.Filled.RestartAlt,
                             title = stringResource(R.string.player_reset),
                             subtitle = "Reset the game",
                             color = colors.error,
@@ -305,7 +330,7 @@ fun PlayerMenu(
 
                         // Close game
                         MenuItem(
-                            icon = androidx.compose.material.icons.Icons.Default.Close,
+                            icon = Icons.Filled.Close,
                             title = stringResource(R.string.player_close),
                             subtitle = "Return to library",
                             color = colors.error,
@@ -317,15 +342,7 @@ fun PlayerMenu(
                 }
             }
         },
-        sheetState = androidx.compose.material3.rememberModalBottomSheetState(
-            initialValue = androidx.compose.material3.ModalBottomSheetValue.Expanded,
-            confirmStateChange = { it == androidx.compose.material3.ModalBottomSheetValue.Hidden }
-        ),
-        sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        sheetBackgroundColor = colors.surfaceContainer,
-    ) {
-        Box(modifier = Modifier.fillMaxSize())
-    }
+    )
 }
 
 @Composable
@@ -346,7 +363,7 @@ fun MenuItem(
             .fillMaxSize()
             .clip(RoundedCornerShape(12.dp))
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectTapGestures(onTap = onClick)
+                detectTapGestures(onTap = { onClick() })
             },
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -387,7 +404,7 @@ fun MenuItem(
         }
 
         Icon(
-            imageVector = androidx.compose.material.icons.Icons.Default.ChevronRight,
+            imageVector = Icons.Filled.ChevronRight,
             contentDescription = "Navigate",
             tint = colors.outline,
             modifier = Modifier.size(20.dp)

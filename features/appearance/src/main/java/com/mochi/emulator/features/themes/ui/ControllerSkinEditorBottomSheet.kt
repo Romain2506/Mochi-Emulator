@@ -1,6 +1,7 @@
 package com.mochi.emulator.features.themes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,24 +11,35 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.designsystem.theme.MochiColors
 import com.mochi.emulator.designsystem.theme.mochiColors
@@ -39,182 +51,183 @@ fun ControllerSkinEditorBottomSheet(
     modifier: Modifier = Modifier,
 ) {
     val colors = mochiColors()
-    val consoleColor = getConsoleColor(consoleType, colors)
+    val consoleColor = getEditorConsoleColor(consoleType, colors)
+    var isExpanded by remember { mutableStateOf(true) }
 
-    androidx.compose.material3.ModalBottomSheetLayout(
-        sheetContent = {
-            Surface(
+    // Simple implementation using a Surface that animates in/out
+    if (isExpanded) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.5f)),
+            color = Color.Transparent,
+        ) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(400.dp)
-                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-                color = colors.surfaceContainer,
-                tonalElevation = 8.dp,
+                    .fillMaxSize()
+                    .padding(bottom = 0.dp),
+                verticalArrangement = Arrangement.Bottom,
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(400.dp)
+                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
+                    color = colors.surfaceContainer,
+                    tonalElevation = 8.dp,
                 ) {
-                    // Handle bar
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(32.dp)
-                            .padding(top = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(40.dp)
-                                .height(4.dp)
-                                .background(colors.outlineVariant)
-                                .clip(RoundedCornerShape(2.dp))
-                        )
-                    }
-
-                    // Title
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "${consoleType.displayName} Controller Editor",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.W700,
-                            color = colors.onSurface,
-                        )
-
-                        Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Close,
-                            contentDescription = stringResource(R.string.close),
-                            tint = colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(12.dp))
-                                .pointerInput(Unit) {
-                                    androidx.compose.foundation.gestures.detectTapGestures(onTap = onDismiss)
-                                }
-                        )
-                    }
-
-                    Divider(
-                        color = colors.outlineVariant,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    )
-
-                    // Editor content
                     Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
-                        Text(
-                            text = "Controller Skin Editor",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.W600,
-                            color = colors.onSurface,
-                        )
-
-                        Text(
-                            text = "Customize button positions, sizes, and appearance for ${consoleType.displayName}",
-                            fontSize = 14.sp,
-                            color = colors.onSurfaceVariant,
-                        )
-
-                        // Preview area
+                        // Handle bar
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(160.dp)
-                                .background(colors.surface)
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp)),
+                                .height(32.dp)
+                                .padding(top = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            when (consoleType) {
-                                ConsoleType.GAME_BOY, ConsoleType.GAME_BOY_COLOR -> {
-                                    Text(
-                                        text = "Game Boy Controller Preview",
-                                        fontSize = 16.sp,
-                                        color = consoleColor,
-                                    )
-                                }
-                                ConsoleType.GAME_BOY_ADVANCE -> {
-                                    Text(
-                                        text = "GBA Controller Preview",
-                                        fontSize = 16.sp,
-                                        color = consoleColor,
-                                    )
-                                }
-                                ConsoleType.NINTENDO_DS -> {
-                                    Text(
-                                        text = "NDS Dual Screen Preview",
-                                        fontSize = 16.sp,
-                                        color = consoleColor,
-                                    )
-                                }
-                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(40.dp)
+                                    .height(4.dp)
+                                    .background(colors.outlineVariant)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
                         }
 
-                        // Button list
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            getButtonsForConsole(consoleType).forEach { button ->
-                                ButtonEditorRow(
-                                    button = button,
-                                    consoleColor = consoleColor,
-                                    colors = colors
-                                )
-                            }
-                        }
-
-                        // Actions
+                        // Title
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = { /* Reset positions */ },
-                                modifier = Modifier.weight(1f),
-                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                                    contentColor = colors.primary,
-                                    containerColor = colors.surfaceContainer,
+                            Text(
+                                text = "${consoleType.displayName} Controller Editor",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.W700,
+                                color = colors.onSurface,
+                            )
+
+                            IconButton(onClick = { isExpanded = false }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Close",
+                                    tint = colors.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
                                 )
+                            }
+                        }
+
+                        Divider(
+                            color = colors.outlineVariant,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        )
+
+                        // Editor content
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            verticalArrangement = Arrangement.spacedBy(24.dp),
+                        ) {
+                            Text(
+                                text = "Controller Skin Editor",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.W600,
+                                color = colors.onSurface,
+                            )
+
+                            Text(
+                                text = "Customize button positions, sizes, and appearance for ${consoleType.displayName}",
+                                fontSize = 14.sp,
+                                color = colors.onSurfaceVariant,
+                            )
+
+                            // Preview area
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                                    .background(colors.surface)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(text = "Reset Positions")
+                                when (consoleType) {
+                                    ConsoleType.GAME_BOY, ConsoleType.GAME_BOY_COLOR -> {
+                                        Text(
+                                            text = "Game Boy Controller Preview",
+                                            fontSize = 16.sp,
+                                            color = consoleColor,
+                                        )
+                                    }
+                                    ConsoleType.GAME_BOY_ADVANCE -> {
+                                        Text(
+                                            text = "GBA Controller Preview",
+                                            fontSize = 16.sp,
+                                            color = consoleColor,
+                                        )
+                                    }
+                                    ConsoleType.NINTENDO_DS -> {
+                                        Text(
+                                            text = "NDS Dual Screen Preview",
+                                            fontSize = 16.sp,
+                                            color = consoleColor,
+                                        )
+                                    }
+                                }
                             }
 
-                            androidx.compose.material3.FilledButton(
-                                onClick = { /* Save and close */ onDismiss() },
-                                modifier = Modifier.weight(1f),
-                                colors = androidx.compose.material3.ButtonDefaults.filledButtonColors(
-                                    containerColor = consoleColor,
-                                    contentColor = colors.onPrimary,
-                                )
+                            // Button list
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(text = "Save")
+                                getButtonsForConsole(consoleType).forEach { button ->
+                                    ButtonEditorRow(
+                                        button = button,
+                                        consoleColor = consoleColor,
+                                        colors = colors
+                                    )
+                                }
+                            }
+
+                            // Actions
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = { /* Reset positions */ },
+                                    modifier = Modifier.weight(1f),
+                                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                        contentColor = colors.primary,
+                                        containerColor = colors.surfaceContainer,
+                                    )
+                                ) {
+                                    Text(text = "Reset Positions")
+                                }
+
+                                Button(
+                                    onClick = { isExpanded = false; onDismiss() },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = consoleColor,
+                                        contentColor = colors.onPrimary,
+                                    )
+                                ) {
+                                    Text(text = "Save")
+                                }
                             }
                         }
                     }
                 }
             }
-        },
-        sheetState = androidx.compose.material3.rememberModalBottomSheetState(
-            initialValue = androidx.compose.material3.ModalBottomSheetValue.Expanded,
-            confirmStateChange = { it == androidx.compose.material3.ModalBottomSheetValue.Hidden }
-        ),
-        sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        sheetBackgroundColor = colors.surfaceContainer,
-    ) {
-        // Empty content - the bottom sheet is shown via the sheetState
-        Box(modifier = Modifier.fillMaxSize())
+        }
     }
 }
 
@@ -238,7 +251,7 @@ fun ButtonEditorRow(
                 .background(consoleColor, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            androidx.compose.material3.Text(
+            Text(
                 text = button.label,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.W700,
@@ -264,15 +277,14 @@ fun ButtonEditorRow(
         }
 
         // Edit button
-        Icon(
-            imageVector = androidx.compose.material.icons.Icons.Default.Edit,
-            contentDescription = "Edit ${button.name}",
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier
-                .size(24.dp)
-                .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-        )
+        IconButton(onClick = { /* Edit button */ }) {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "Edit ${button.name}",
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }
 
@@ -324,7 +336,7 @@ fun getButtonsForConsole(consoleType: ConsoleType): List<ControllerButton> = whe
     )
 }
 
-fun getConsoleColor(consoleType: ConsoleType, colors: MochiColors): Color = when (consoleType) {
+private fun getEditorConsoleColor(consoleType: ConsoleType, colors: MochiColors): Color = when (consoleType) {
     ConsoleType.GAME_BOY -> colors.gameBoyGreen
     ConsoleType.GAME_BOY_COLOR -> colors.gameBoyLightGreen
     ConsoleType.GAME_BOY_ADVANCE -> colors.gbaPurple

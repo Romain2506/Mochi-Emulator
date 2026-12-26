@@ -1,6 +1,8 @@
 package com.mochi.emulator.features.themes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,18 +12,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.layout.ContentPadding
-import androidx.compose.foundation.lazy.layout.contentPadding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Chip
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,29 +42,38 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.designsystem.theme.MochiColors
 import com.mochi.emulator.designsystem.theme.ThemeMode
 import com.mochi.emulator.designsystem.theme.mochiColors
 import com.mochi.emulator.features.themes.ui.AccentColorPicker
-import com.mochi.emulator.features.themes.ui.ControllerSkinEditor
+import com.mochi.emulator.features.themes.ui.AnimationsSettings
+import com.mochi.emulator.features.themes.ui.BackgroundSettings
+import com.mochi.emulator.features.themes.ui.CardStyleSelector
+import com.mochi.emulator.features.themes.ui.ConsoleSkinSelector
+import com.mochi.emulator.features.themes.ui.ControllerPreview
+import com.mochi.emulator.features.themes.ui.ControllerSettings
+import com.mochi.emulator.features.themes.ui.ControllerSkinEditorBottomSheet
+import com.mochi.emulator.features.themes.ui.DensitySlider
 import com.mochi.emulator.features.themes.ui.InterfaceThemeCard
-import com.mochi.emulator.features.themes.ui.ThemeCategory
+import com.mochi.emulator.features.themes.ui.LibraryStyleSelector
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThemesScreen(
     modifier: Modifier = Modifier,
@@ -62,17 +81,17 @@ fun ThemesScreen(
     val colors = mochiColors()
 
     // State
-    var selectedCategory by remember { mutableStateOf(ThemeCategory.INTERFACE) }
-    var expandedDropdown by remember { mutableStateOf(false) }
-    var showControllerEditor by remember { mutableStateOf(false) }
-    var selectedConsoleSkin by remember { mutableStateOf(ConsoleType.GAME_BOY) }
-    var accentColor by remember { mutableStateOf<Int?>(null) }
-    var animationsEnabled by remember { mutableStateOf(true) }
-    var reduceMotion by remember { mutableStateOf(false) }
-    var cardStyle by remember { mutableStateOf(0) } // 0=Default, 1=Rounded, 2=Sharp, 3=Outlined, 4=Elevated, 5=Flat
-    var libraryStyle by remember { mutableStateOf(0) } // 0=Grid, 1=List, 2=Compact, 3=Cover Flow
-    var backgroundOpacity by remember { mutableStateOf(1.0f) }
-    var density by remember { mutableStateOf(1.0f) }
+    val selectedCategory = remember { mutableStateOf(ThemeCategory.INTERFACE) }
+    val expandedDropdown = remember { mutableStateOf(false) }
+    val showControllerEditor = remember { mutableStateOf(false) }
+    val selectedConsoleSkin = remember { mutableStateOf(ConsoleType.GAME_BOY) }
+    val accentColor = remember { mutableStateOf<Int?>(null) }
+    val animationsEnabled = remember { mutableStateOf(true) }
+    val reduceMotion = remember { mutableStateOf(false) }
+    val cardStyle = remember { mutableStateOf(0) } // 0=Default, 1=Rounded, 2=Sharp, 3=Outlined, 4=Elevated, 5=Flat
+    val libraryStyle = remember { mutableStateOf(0) } // 0=Grid, 1=List, 2=Compact, 3=Cover Flow
+    val backgroundOpacity = remember { mutableStateOf(1.0f) }
+    val density = remember { mutableStateOf(1.0f) }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -85,7 +104,7 @@ fun ThemesScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.themes_title),
+                        text = "Themes",
                         fontWeight = FontWeight.W700,
                         fontSize = 22.sp,
                     )
@@ -93,8 +112,8 @@ fun ThemesScreen(
                 navigationIcon = {
                     IconButton(onClick = { /* Navigate back */ }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
+                            imageVector = Icons.Filled.ArrowBack,
+                            contentDescription = "Back",
                             tint = colors.onSurface
                         )
                     }
@@ -102,11 +121,11 @@ fun ThemesScreen(
                 actions = {
                     // Category dropdown
                     ExposedDropdownMenuBox(
-                        expanded = expandedDropdown,
-                        onExpandedChange = { expandedDropdown = it },
+                        expanded = expandedDropdown.value,
+                        onExpandedChange = { expandedDropdown.value = it },
                         modifier = Modifier.width(180.dp),
                     ) {
-                        val categoryText = selectedCategory.displayName
+                        val categoryText = selectedCategory.value.displayName
                         Text(
                             text = categoryText,
                             modifier = Modifier
@@ -118,21 +137,21 @@ fun ThemesScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.ExpandMore,
-                            contentDescription = stringResource(R.string.filter),
+                            imageVector = Icons.Filled.ExpandMore,
+                            contentDescription = "Filter",
                             tint = colors.onSurfaceVariant,
                             modifier = Modifier.padding(end = 16.dp)
                         )
                         DropdownMenu(
-                            expanded = expandedDropdown,
-                            onDismissRequest = { expandedDropdown = false },
+                            expanded = expandedDropdown.value,
+                            onDismissRequest = { expandedDropdown.value = false },
                         ) {
                             ThemeCategory.values().forEach { category ->
                                 DropdownMenuItem(
                                     text = { Text(text = category.displayName) },
                                     onClick = {
-                                        selectedCategory = category
-                                        expandedDropdown = false
+                                        selectedCategory.value = category
+                                        expandedDropdown.value = false
                                     },
                                 )
                             }
@@ -142,15 +161,15 @@ fun ThemesScreen(
                     // Import/Export actions
                     IconButton(onClick = { /* Import theme */ }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.FileDownload,
-                            contentDescription = stringResource(R.string.themes_import),
+                            imageVector = Icons.Filled.FileDownload,
+                            contentDescription = "Import Theme",
                             tint = colors.onSurface
                         )
                     }
                     IconButton(onClick = { /* Export theme */ }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.FileUpload,
-                            contentDescription = stringResource(R.string.themes_export),
+                            imageVector = Icons.Filled.FileUpload,
+                            contentDescription = "Export Theme",
                             tint = colors.onSurface
                         )
                     }
@@ -163,39 +182,39 @@ fun ThemesScreen(
 
             // Category tabs
             CategoryTabs(
-                selectedCategory = selectedCategory,
-                onCategoryClick = { selectedCategory = it },
+                selectedCategory = selectedCategory.value,
+                onCategoryClick = { selectedCategory.value = it },
                 colors = colors
             )
 
             // Content based on category
-            androidx.compose.foundation.layout.Box(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .weight(1f)
             ) {
-                when (selectedCategory) {
+                when (selectedCategory.value) {
                     ThemeCategory.INTERFACE -> InterfaceThemesContent(
-                        accentColor = accentColor,
-                        onAccentColorChange = { accentColor = it },
-                        animationsEnabled = animationsEnabled,
-                        onAnimationsEnabledChange = { animationsEnabled = it },
-                        reduceMotion = reduceMotion,
-                        onReduceMotionChange = { reduceMotion = it },
-                        cardStyle = cardStyle,
-                        onCardStyleChange = { cardStyle = it },
-                        libraryStyle = libraryStyle,
-                        onLibraryStyleChange = { libraryStyle = it },
-                        backgroundOpacity = backgroundOpacity,
-                        onBackgroundOpacityChange = { backgroundOpacity = it },
-                        density = density,
-                        onDensityChange = { density = it },
+                        accentColor = accentColor.value,
+                        onAccentColorChange = { accentColor.value = it },
+                        animationsEnabled = animationsEnabled.value,
+                        onAnimationsEnabledChange = { animationsEnabled.value = it },
+                        reduceMotion = reduceMotion.value,
+                        onReduceMotionChange = { reduceMotion.value = it },
+                        cardStyle = cardStyle.value,
+                        onCardStyleChange = { cardStyle.value = it },
+                        libraryStyle = libraryStyle.value,
+                        onLibraryStyleChange = { libraryStyle.value = it },
+                        backgroundOpacity = backgroundOpacity.value,
+                        onBackgroundOpacityChange = { backgroundOpacity.value = it },
+                        density = density.value,
+                        onDensityChange = { density.value = it },
                         colors = colors
                     )
                     ThemeCategory.CONTROLLER -> ControllerSkinsContent(
-                        selectedConsole = selectedConsoleSkin,
-                        onConsoleChange = { selectedConsoleSkin = it },
-                        onEditClick = { showControllerEditor = true },
+                        selectedConsole = selectedConsoleSkin.value,
+                        onConsoleChange = { selectedConsoleSkin.value = it },
+                        onEditClick = { showControllerEditor.value = true },
                         colors = colors
                     )
                     ThemeCategory.CUSTOM -> CustomThemesContent(
@@ -211,11 +230,10 @@ fun ThemesScreen(
     }
 
     // Controller skin editor bottom sheet
-    if (showControllerEditor) {
+    if (showControllerEditor.value) {
         ControllerSkinEditorBottomSheet(
-            consoleType = selectedConsoleSkin,
-            onDismiss = { showControllerEditor = false },
-            colors = colors
+            consoleType = selectedConsoleSkin.value,
+            onDismiss = { showControllerEditor.value = false }
         )
     }
 }
@@ -234,19 +252,24 @@ fun CategoryTabs(
     ) {
         ThemeCategory.values().forEach { category ->
             val isSelected = selectedCategory == category
-            Chip(
-                onClick = { onCategoryClick(category) },
-                label = { Text(text = category.displayName) },
-                selected = isSelected,
-                onCloseRequest = null,
-                colors = androidx.compose.material3.ChipDefaults.chipColors(
-                    containerColor = if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
-                    selectedContainerColor = colors.primaryContainer,
-                    labelColor = if (isSelected) colors.primary else colors.onSurfaceVariant,
-                    selectedLabelColor = colors.primary,
-                ),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .background(
+                        if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+                        RoundedCornerShape(16.dp)
+                    )
+                    .height(IntrinsicSize.Min)
+                    .clickable { onCategoryClick(category) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = category.displayName,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.W500,
+                    color = if (isSelected) colors.primary else colors.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -274,12 +297,12 @@ fun InterfaceThemesContent(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
-        contentPadding = ContentPadding(vertical = 0.dp),
+        contentPadding = PaddingValues(vertical = 0.dp),
     ) {
         // System themes section
         item {
             SectionHeader(
-                title = stringResource(R.string.themes_interface),
+                title = "Interface Themes",
                 colors = colors
             )
         }
@@ -293,7 +316,7 @@ fun InterfaceThemesContent(
         // Accent color section
         item {
             SectionHeader(
-                title = stringResource(R.string.themes_accent_color),
+                title = "Accent Color",
                 colors = colors
             )
         }
@@ -309,7 +332,7 @@ fun InterfaceThemesContent(
         // Background section
         item {
             SectionHeader(
-                title = stringResource(R.string.themes_background),
+                title = "Background",
                 colors = colors
             )
         }
@@ -325,7 +348,7 @@ fun InterfaceThemesContent(
         // Card style section
         item {
             SectionHeader(
-                title = stringResource(R.string.themes_card_style),
+                title = "Card Style",
                 colors = colors
             )
         }
@@ -341,7 +364,7 @@ fun InterfaceThemesContent(
         // Library style section
         item {
             SectionHeader(
-                title = stringResource(R.string.themes_library_style),
+                title = "Library Style",
                 colors = colors
             )
         }
@@ -357,7 +380,7 @@ fun InterfaceThemesContent(
         // Animations section
         item {
             SectionHeader(
-                title = stringResource(R.string.themes_animations),
+                title = "Animations",
                 colors = colors
             )
         }
@@ -375,7 +398,7 @@ fun InterfaceThemesContent(
         // Density section
         item {
             SectionHeader(
-                title = stringResource(R.string.themes_density),
+                title = "Display Density",
                 colors = colors
             )
         }
@@ -410,7 +433,7 @@ fun SystemThemesGrid(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 0.dp),
-        contentPadding = ContentPadding(horizontal = 0.dp),
+        contentPadding = PaddingValues(horizontal = 0.dp),
     ) {
         items(themes) { theme ->
             InterfaceThemeCard(
@@ -435,19 +458,19 @@ fun ControllerSkinsContent(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
-        contentPadding = ContentPadding(vertical = 0.dp),
+        contentPadding = PaddingValues(vertical = 0.dp),
     ) {
         // Console selector
         item {
             SectionHeader(
-                title = stringResource(R.string.themes_controller),
+                title = "Controller Skins",
                 colors = colors
             )
         }
 
         item {
             ConsoleSkinSelector(
-                consoles = ConsoleType.values(),
+                consoles = ConsoleType.values().toList(),
                 selectedConsole = selectedConsole,
                 onConsoleChange = onConsoleChange,
                 colors = colors
@@ -457,7 +480,7 @@ fun ControllerSkinsContent(
         // Preview
         item {
             SectionHeader(
-                title = stringResource(R.string.themes_preview),
+                title = "Preview",
                 colors = colors
             )
         }
@@ -471,15 +494,15 @@ fun ControllerSkinsContent(
 
         // Customize button
         item {
-            androidx.compose.material3.FilledButton(
+            Button(
                 onClick = onEditClick,
                 modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.filledButtonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = colors.primary,
                     contentColor = colors.onPrimary,
                 )
             ) {
-                Text(text = stringResource(R.string.themes_customize))
+                Text(text = "Customize")
             }
         }
 
@@ -510,7 +533,7 @@ fun CustomThemesContent(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
-        contentPadding = ContentPadding(vertical = 0.dp),
+        contentPadding = PaddingValues(vertical = 0.dp),
     ) {
         item {
             SectionHeader(
@@ -520,10 +543,10 @@ fun CustomThemesContent(
         }
 
         item {
-            androidx.compose.material3.FilledButton(
+            Button(
                 onClick = onCreateNew,
                 modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.filledButtonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = colors.primary,
                     contentColor = colors.onPrimary,
                 )
@@ -533,12 +556,12 @@ fun CustomThemesContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Add,
+                        imageVector = Icons.Filled.Add,
                         contentDescription = "Add",
                         tint = colors.onPrimary,
                         modifier = Modifier.size(20.dp).padding(end = 8.dp)
                     )
-                    Text(text = stringResource(R.string.themes_create_new))
+                    Text(text = "Create New Theme")
                 }
             }
         }

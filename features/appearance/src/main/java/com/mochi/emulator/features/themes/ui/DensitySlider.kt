@@ -1,13 +1,18 @@
 package com.mochi.emulator.features.themes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,8 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mochi.emulator.R
 import com.mochi.emulator.designsystem.theme.MochiColors
+import kotlin.math.abs
 
 @Composable
 fun DensitySlider(
@@ -74,7 +79,6 @@ fun DensitySlider(
             steps = 15,
             colors = androidx.compose.material3.SliderDefaults.colors(
                 thumbColor = colors.primary,
-                trackColor = colors.outlineVariant,
                 activeTrackColor = colors.primary,
                 inactiveTrackColor = colors.outlineVariant,
             ),
@@ -88,21 +92,27 @@ fun DensitySlider(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(0.85f, 1.0f, 1.15f, 1.3f).forEach { preset ->
-                val isSelected = (density - preset).absoluteValue < 0.05f
+                val isSelected = abs(density - preset) < 0.05f
 
-                androidx.compose.material3.Chip(
-                    onClick = { onDensityChange(preset) },
-                    label = { Text(text = "${(preset * 100).toInt()}%") },
-                    selected = isSelected,
-                    onCloseRequest = null,
-                    colors = androidx.compose.material3.ChipDefaults.chipColors(
-                        containerColor = if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
-                        selectedContainerColor = colors.primaryContainer,
-                        labelColor = if (isSelected) colors.primary else colors.onSurfaceVariant,
-                        selectedLabelColor = colors.primary,
-                    ),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .background(
+                            if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+                            RoundedCornerShape(16.dp)
+                        )
+                        .border(if (isSelected) 1.dp else 0.dp, if (isSelected) colors.primary else Color.Transparent, RoundedCornerShape(16.dp))
+                        .clickable { onDensityChange(preset) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${(preset * 100).toInt()}%",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.W500,
+                        color = if (isSelected) colors.primary else colors.onSurfaceVariant,
+                    )
+                }
             }
         }
 
