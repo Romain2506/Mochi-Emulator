@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.TabletMac
+import com.mochi.emulator.features.player.R
 import com.mochi.emulator.database.entity.Game
 import com.mochi.emulator.designsystem.theme.MochiColors
 import com.mochi.emulator.designsystem.util.getConsoleDisplayName
