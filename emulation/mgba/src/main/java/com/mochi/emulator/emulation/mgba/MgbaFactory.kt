@@ -6,11 +6,8 @@ import com.mochi.emulator.common.model.CoreFeatures
 import com.mochi.emulator.common.model.CoreInfo
 import com.mochi.emulator.emulatorapi.EmulatorCore
 import com.mochi.emulator.emulatorapi.EmulatorFactory
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class MgbaFactory @Inject constructor(
+class MgbaFactory(
     private val context: Context
 ) : EmulatorFactory {
 

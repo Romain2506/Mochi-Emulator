@@ -160,6 +160,24 @@ data class ControlOptions(
     val hapticFeedback: Boolean = true,
 )
 
+/**
+ * Controller input state.
+ */
+@Serializable
+data class ControllerInput(
+    val buttons: Int = 0,           // Bitfield of button states
+    val analogStickLeft: Pair<Float, Float> = 0.0f to 0.0f,  // -1.0 to 1.0
+    val analogStickRight: Pair<Float, Float> = 0.0f to 0.0f,
+    val triggerLeft: Float = 0.0f,   // 0.0 to 1.0
+    val triggerRight: Float = 0.0f,
+    val motionX: Float = 0.0f,
+    val motionY: Float = 0.0f,
+    val motionZ: Float = 0.0f,
+    val touchX: Float = -1.0f,       // -1 = not touching
+    val touchY: Float = -1.0f,
+    val touchPressure: Float = 0.0f,
+)
+
 fun ConsoleType.defaultExtensions(): List<String> = when (this) {
     ConsoleType.GAME_BOY -> listOf("gb")
     ConsoleType.GAME_BOY_COLOR -> listOf("gbc", "gb")

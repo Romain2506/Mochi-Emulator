@@ -46,7 +46,13 @@ emulation/*/src/main/cpp/melonds/
 # Keystores
 *.keystore
 *.jks
-!debug.keystore
+*.class
+.env
+.env.*
+*.pem
+*.p12
+.kotlin/
+secrets.properties
 
 # Logs
 *.log

@@ -1,24 +1,24 @@
 package com.mochi.emulator.themes
 
-import com.mochi.emulator.core.designsystem.theme.MochiColors
-import com.mochi.emulator.core.designsystem.theme.ThemeMode
+import com.mochi.emulator.designsystem.theme.MochiColors
+import com.mochi.emulator.designsystem.theme.ThemeMode
 import com.mochi.emulator.database.entity.ThemeEntity
 import com.mochi.emulator.database.repository.SaveRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class ThemeManager @Inject constructor(
+class ThemeManager(
     private val repository: SaveRepository
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    // System themes
+    // System themes - use negative IDs to distinguish from database entities
     private val systemThemes = mapOf(
         "default_dark" to ThemeData(
             id = "default_dark",
@@ -27,27 +27,27 @@ class ThemeManager @Inject constructor(
             version = "1.0",
             mode = ThemeMode.DARK,
             colors = ThemeColors(
-                primary = 0xFF6C8EBF,
-                primaryContainer = 0xFF1E2D4A,
-                secondary = 0xFF8FA3BF,
-                secondaryContainer = 0xFF28384A,
-                tertiary = 0xFFA8C0D8,
-                tertiaryContainer = 0xFF1A2A3A,
-                surface = 0xFF121212,
-                surfaceContainer = 0xFF1A1A1A,
-                surfaceContainerHigh = 0xFF222222,
-                background = 0xFF0A0A0A,
-                onPrimary = 0xFFFFFFFF,
-                onPrimaryContainer = 0xFFE8EFF8,
-                onSecondary = 0xFF1A1A2E,
-                onSecondaryContainer = 0xFFE8EFF8,
-                onTertiary = 0xFF1A1A2E,
-                onTertiaryContainer = 0xFFE8EFF8,
-                onSurface = 0xFFFFFFFF,
-                onSurfaceVariant = 0xFFB8C8E0,
-                onBackground = 0xFFFFFFFF,
-                outline = 0xFF3A4A5A,
-                outlineVariant = 0xFF2A3A4A,
+                primary = 0xFF6C8EBF.toInt(),
+                primaryContainer = 0xFF1E2D4A.toInt(),
+                secondary = 0xFF8FA3BF.toInt(),
+                secondaryContainer = 0xFF28384A.toInt(),
+                tertiary = 0xFFA8C0D8.toInt(),
+                tertiaryContainer = 0xFF1A2A3A.toInt(),
+                surface = 0xFF121212.toInt(),
+                surfaceContainer = 0xFF1A1A1A.toInt(),
+                surfaceContainerHigh = 0xFF222222.toInt(),
+                background = 0xFF0A0A0A.toInt(),
+                onPrimary = 0xFFFFFFFF.toInt(),
+                onPrimaryContainer = 0xFFE8EFF8.toInt(),
+                onSecondary = 0xFF1A1A2E.toInt(),
+                onSecondaryContainer = 0xFFE8EFF8.toInt(),
+                onTertiary = 0xFF1A1A2E.toInt(),
+                onTertiaryContainer = 0xFFE8EFF8.toInt(),
+                onSurface = 0xFFFFFFFF.toInt(),
+                onSurfaceVariant = 0xFFB8C8E0.toInt(),
+                onBackground = 0xFFFFFFFF.toInt(),
+                outline = 0xFF3A4A5A.toInt(),
+                outlineVariant = 0xFF2A3A4A.toInt(),
             ),
             isSystem = true
         ),
@@ -58,27 +58,27 @@ class ThemeManager @Inject constructor(
             version = "1.0",
             mode = ThemeMode.LIGHT,
             colors = ThemeColors(
-                primary = 0xFF3A5A8C,
-                primaryContainer = 0xFFD8E8F8,
-                secondary = 0xFF5A6A8A,
-                secondaryContainer = 0xFFE0E8F8,
-                tertiary = 0xFF4A6A8A,
-                tertiaryContainer = 0xFFE8F0F8,
-                surface = 0xFFFFFFFF,
-                surfaceContainer = 0xFFEFF4F8,
-                surfaceContainerHigh = 0xFFE0E8F0,
-                background = 0xFFFAFCFF,
-                onPrimary = 0xFFFFFFFF,
-                onPrimaryContainer = 0xFF0A1A2A,
-                onSecondary = 0xFFFFFFFF,
-                onSecondaryContainer = 0xFF0A1A2A,
-                onTertiary = 0xFFFFFFFF,
-                onTertiaryContainer = 0xFF0A1A2A,
-                onSurface = 0xFF121212,
-                onSurfaceVariant = 0xFF3A4A5A,
-                onBackground = 0xFF121212,
-                outline = 0xFF6A7A8A,
-                outlineVariant = 0xFFB8C8D8,
+                primary = 0xFF3A5A8C.toInt(),
+                primaryContainer = 0xFFD8E8F8.toInt(),
+                secondary = 0xFF5A6A8A.toInt(),
+                secondaryContainer = 0xFFE0E8F8.toInt(),
+                tertiary = 0xFF4A6A8A.toInt(),
+                tertiaryContainer = 0xFFE8F0F8.toInt(),
+                surface = 0xFFFFFFFF.toInt(),
+                surfaceContainer = 0xFFEFF4F8.toInt(),
+                surfaceContainerHigh = 0xFFE0E8F0.toInt(),
+                background = 0xFFFAFCFF.toInt(),
+                onPrimary = 0xFFFFFFFF.toInt(),
+                onPrimaryContainer = 0xFF0A1A2A.toInt(),
+                onSecondary = 0xFFFFFFFF.toInt(),
+                onSecondaryContainer = 0xFF0A1A2A.toInt(),
+                onTertiary = 0xFFFFFFFF.toInt(),
+                onTertiaryContainer = 0xFF0A1A2A.toInt(),
+                onSurface = 0xFF121212.toInt(),
+                onSurfaceVariant = 0xFF3A4A5A.toInt(),
+                onBackground = 0xFF121212.toInt(),
+                outline = 0xFF6A7A8A.toInt(),
+                outlineVariant = 0xFFB8C8D8.toInt(),
             ),
             isSystem = true
         ),
@@ -89,27 +89,27 @@ class ThemeManager @Inject constructor(
             version = "1.0",
             mode = ThemeMode.AMOLED,
             colors = ThemeColors(
-                primary = 0xFF6C8EBF,
-                primaryContainer = 0xFF1A2A42,
-                secondary = 0xFF8FA3BF,
-                secondaryContainer = 0xFF1A2A3A,
-                tertiary = 0xFFA8C0D8,
-                tertiaryContainer = 0xFF1A2A3A,
-                surface = 0xFF000000,
-                surfaceContainer = 0xFF0A0A0A,
-                surfaceContainerHigh = 0xFF121212,
-                background = 0xFF000000,
-                onPrimary = 0xFFFFFFFF,
-                onPrimaryContainer = 0xFFE8EFF8,
-                onSecondary = 0xFF1A1A2E,
-                onSecondaryContainer = 0xFFE8EFF8,
-                onTertiary = 0xFF1A1A2E,
-                onTertiaryContainer = 0xFFE8EFF8,
-                onSurface = 0xFFFFFFFF,
-                onSurfaceVariant = 0xFFB8C8E0,
-                onBackground = 0xFFFFFFFF,
-                outline = 0xFF2A3A4A,
-                outlineVariant = 0xFF1A2A3A,
+                primary = 0xFF6C8EBF.toInt(),
+                primaryContainer = 0xFF1A2A42.toInt(),
+                secondary = 0xFF8FA3BF.toInt(),
+                secondaryContainer = 0xFF1A2A3A.toInt(),
+                tertiary = 0xFFA8C0D8.toInt(),
+                tertiaryContainer = 0xFF1A2A3A.toInt(),
+                surface = 0xFF000000.toInt(),
+                surfaceContainer = 0xFF0A0A0A.toInt(),
+                surfaceContainerHigh = 0xFF121212.toInt(),
+                background = 0xFF000000.toInt(),
+                onPrimary = 0xFFFFFFFF.toInt(),
+                onPrimaryContainer = 0xFFE8EFF8.toInt(),
+                onSecondary = 0xFF1A1A2E.toInt(),
+                onSecondaryContainer = 0xFFE8EFF8.toInt(),
+                onTertiary = 0xFF1A1A2E.toInt(),
+                onTertiaryContainer = 0xFFE8EFF8.toInt(),
+                onSurface = 0xFFFFFFFF.toInt(),
+                onSurfaceVariant = 0xFFB8C8E0.toInt(),
+                onBackground = 0xFFFFFFFF.toInt(),
+                outline = 0xFF2A3A4A.toInt(),
+                outlineVariant = 0xFF1A2A3A.toInt(),
             ),
             isSystem = true
         ),
@@ -120,27 +120,27 @@ class ThemeManager @Inject constructor(
             version = "1.0",
             mode = ThemeMode.DARK,
             colors = ThemeColors(
-                primary = 0xFF8BAC0F,
-                primaryContainer = 0xFF0F380F,
-                secondary = 0xFF9BBC0F,
-                secondaryContainer = 0xFF1A2A0A,
-                tertiary = 0xFFD8E8A0,
-                tertiaryContainer = 0xFF0A1A0A,
-                surface = 0xFF0F1A0F,
-                surfaceContainer = 0xFF1A2A1A,
-                surfaceContainerHigh = 0xFF223222,
-                background = 0xFF0A140A,
-                onPrimary = 0xFF0F380F,
-                onPrimaryContainer = 0xFFD8E8A0,
-                onSecondary = 0xFF0A1A0A,
-                onSecondaryContainer = 0xFFD8E8A0,
-                onTertiary = 0xFF0A1A0A,
-                onTertiaryContainer = 0xFFD8E8A0,
-                onSurface = 0xFFD8E8A0,
-                onSurfaceVariant = 0xFF9BBC0F,
-                onBackground = 0xFFD8E8A0,
-                outline = 0xFF2A4A2A,
-                outlineVariant = 0xFF1A2A1A,
+                primary = 0xFF8BAC0F.toInt(),
+                primaryContainer = 0xFF0F380F.toInt(),
+                secondary = 0xFF9BBC0F.toInt(),
+                secondaryContainer = 0xFF1A2A0A.toInt(),
+                tertiary = 0xFFD8E8A0.toInt(),
+                tertiaryContainer = 0xFF0A1A0A.toInt(),
+                surface = 0xFF0F1A0F.toInt(),
+                surfaceContainer = 0xFF1A2A1A.toInt(),
+                surfaceContainerHigh = 0xFF223222.toInt(),
+                background = 0xFF0A140A.toInt(),
+                onPrimary = 0xFF0F380F.toInt(),
+                onPrimaryContainer = 0xFFD8E8A0.toInt(),
+                onSecondary = 0xFF0A1A0A.toInt(),
+                onSecondaryContainer = 0xFFD8E8A0.toInt(),
+                onTertiary = 0xFF0A1A0A.toInt(),
+                onTertiaryContainer = 0xFFD8E8A0.toInt(),
+                onSurface = 0xFFD8E8A0.toInt(),
+                onSurfaceVariant = 0xFF9BBC0F.toInt(),
+                onBackground = 0xFFD8E8A0.toInt(),
+                outline = 0xFF2A4A2A.toInt(),
+                outlineVariant = 0xFF1A2A1A.toInt(),
             ),
             isSystem = true
         ),
@@ -151,27 +151,27 @@ class ThemeManager @Inject constructor(
             version = "1.0",
             mode = ThemeMode.DARK,
             colors = ThemeColors(
-                primary = 0xFF7A5AA3,
-                primaryContainer = 0xFF2A1A3A,
-                secondary = 0xFF9B7AD8,
-                secondaryContainer = 0xFF3A2A4A,
-                tertiary = 0xFFC8A8F0,
-                tertiaryContainer = 0xFF1A1A2A,
-                surface = 0xFF1A0A2A,
-                surfaceContainer = 0xFF2A1A3A,
-                surfaceContainerHigh = 0xFF3A2A4A,
-                background = 0xFF0F0A1A,
-                onPrimary = 0xFFFFFFFF,
-                onPrimaryContainer = 0xFFE8D8F8,
-                onSecondary = 0xFF1A1A2E,
-                onSecondaryContainer = 0xFFE8D8F8,
-                onTertiary = 0xFF1A1A2E,
-                onTertiaryContainer = 0xFFE8D8F8,
-                onSurface = 0xFFE8D8F8,
-                onSurfaceVariant = 0xFFC8A8F0,
-                onBackground = 0xFFE8D8F8,
-                outline = 0xFF4A3A5A,
-                outlineVariant = 0xFF3A2A4A,
+                primary = 0xFF7A5AA3.toInt(),
+                primaryContainer = 0xFF2A1A3A.toInt(),
+                secondary = 0xFF9B7AD8.toInt(),
+                secondaryContainer = 0xFF3A2A4A.toInt(),
+                tertiary = 0xFFC8A8F0.toInt(),
+                tertiaryContainer = 0xFF1A1A2A.toInt(),
+                surface = 0xFF1A0A2A.toInt(),
+                surfaceContainer = 0xFF2A1A3A.toInt(),
+                surfaceContainerHigh = 0xFF3A2A4A.toInt(),
+                background = 0xFF0F0A1A.toInt(),
+                onPrimary = 0xFFFFFFFF.toInt(),
+                onPrimaryContainer = 0xFFE8D8F8.toInt(),
+                onSecondary = 0xFF1A1A2E.toInt(),
+                onSecondaryContainer = 0xFFE8D8F8.toInt(),
+                onTertiary = 0xFF1A1A2E.toInt(),
+                onTertiaryContainer = 0xFFE8D8F8.toInt(),
+                onSurface = 0xFFE8D8F8.toInt(),
+                onSurfaceVariant = 0xFFC8A8F0.toInt(),
+                onBackground = 0xFFE8D8F8.toInt(),
+                outline = 0xFF4A3A5A.toInt(),
+                outlineVariant = 0xFF3A2A4A.toInt(),
             ),
             isSystem = true
         ),
@@ -182,27 +182,27 @@ class ThemeManager @Inject constructor(
             version = "1.0",
             mode = ThemeMode.DARK,
             colors = ThemeColors(
-                primary = 0xFF4A7ABC,
-                primaryContainer = 0xFF1A2A3A,
-                secondary = 0xFFC84A4A,
-                secondaryContainer = 0xFF3A1A1A,
-                tertiary = 0xFF6AA84A,
-                tertiaryContainer = 0xFF1A3A1A,
-                surface = 0xFF0A1A2A,
-                surfaceContainer = 0xFF1A2A3A,
-                surfaceContainerHigh = 0xFF2A3A4A,
-                background = 0xFF05101A,
-                onPrimary = 0xFFFFFFFF,
-                onPrimaryContainer = 0xFFD8E8F8,
-                onSecondary = 0xFFFFFFFF,
-                onSecondaryContainer = 0xFFF8D8D8,
-                onTertiary = 0xFF1A1A2E,
-                onTertiaryContainer = 0xFFD8F8D8,
-                onSurface = 0xFFFFFFFF,
-                onSurfaceVariant = 0xFFB8D8F8,
-                onBackground = 0xFFFFFFFF,
-                outline = 0xFF3A5A7A,
-                outlineVariant = 0xFF2A3A4A,
+                primary = 0xFF4A7ABC.toInt(),
+                primaryContainer = 0xFF1A2A3A.toInt(),
+                secondary = 0xFFC84A4A.toInt(),
+                secondaryContainer = 0xFF3A1A1A.toInt(),
+                tertiary = 0xFF6AA84A.toInt(),
+                tertiaryContainer = 0xFF1A3A1A.toInt(),
+                surface = 0xFF0A1A2A.toInt(),
+                surfaceContainer = 0xFF1A2A3A.toInt(),
+                surfaceContainerHigh = 0xFF2A3A4A.toInt(),
+                background = 0xFF05101A.toInt(),
+                onPrimary = 0xFFFFFFFF.toInt(),
+                onPrimaryContainer = 0xFFD8E8F8.toInt(),
+                onSecondary = 0xFFFFFFFF.toInt(),
+                onSecondaryContainer = 0xFFF8D8D8.toInt(),
+                onTertiary = 0xFF1A1A2E.toInt(),
+                onTertiaryContainer = 0xFFD8F8D8.toInt(),
+                onSurface = 0xFFFFFFFF.toInt(),
+                onSurfaceVariant = 0xFFB8D8F8.toInt(),
+                onBackground = 0xFFFFFFFF.toInt(),
+                outline = 0xFF3A5A7A.toInt(),
+                outlineVariant = 0xFF2A3A4A.toInt(),
             ),
             isSystem = true
         ),
@@ -211,11 +211,10 @@ class ThemeManager @Inject constructor(
     // Current active theme
     private var activeThemeId: String = "default_dark"
 
-    val activeTheme: Flow<ThemeData> = repository.getActiveTheme()
-        .map { entity ->
-            entity?.let { parseTheme(it) } ?: systemThemes[activeThemeId]!!
-        }
-        .distinctUntilChanged()
+    val activeTheme: Flow<ThemeData> = flow {
+        val entity = repository.getActiveTheme()
+        emit(entity?.let { parseTheme(it) } ?: systemThemes[activeThemeId]!!)
+    }.distinctUntilChanged()
 
     fun getAllThemes(): List<ThemeData> {
         return systemThemes.values.toList()
@@ -230,8 +229,10 @@ class ThemeManager @Inject constructor(
             entities.map { parseTheme(it) }
         }
 
-    fun getThemeById(id: String): ThemeData? {
-        return systemThemes[id] ?: repository.getThemeById(id.hashCode().toLong())?.let { parseTheme(it) }
+    suspend fun getThemeById(id: String): ThemeData? {
+        return systemThemes[id] ?: id.toLongOrNull()?.let { dbId ->
+            repository.getThemeById(dbId)?.let { parseTheme(it) }
+        }
     }
 
     suspend fun setActiveTheme(id: String): Boolean {
@@ -241,7 +242,8 @@ class ThemeManager @Inject constructor(
             return true
         }
 
-        val theme = repository.getThemeById(id.hashCode().toLong())
+        val dbId = id.toLongOrNull() ?: return false
+        val theme = repository.getThemeById(dbId)
         if (theme != null) {
             repository.deactivateAllThemes()
             repository.setActiveTheme(theme.id)
@@ -302,6 +304,7 @@ class ThemeManager @Inject constructor(
         }
     }
 
+    @Serializable
     data class ThemeColors(
         val primary: Int,
         val primaryContainer: Int,
@@ -326,7 +329,7 @@ class ThemeManager @Inject constructor(
         val outlineVariant: Int,
     )
 
-    @kotlinx.serialization.Serializable
+    @Serializable
     data class ThemeData(
         val id: String,
         val name: String,
@@ -341,12 +344,7 @@ class ThemeManager @Inject constructor(
         val animationsEnabled: Boolean = true,
         val reduceMotion: Boolean = false,
         val isSystem: Boolean = false,
-    ) {
-        companion object {
-            @kotlinx.serialization.Serializer
-            val serializer: kotlinx.serialization.KSerializer<ThemeData> = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.contextualSerializer()
-        }
-    }
+    )
 
     enum class CardStyle {
         DEFAULT,

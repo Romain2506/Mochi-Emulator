@@ -2,13 +2,14 @@ package com.mochi.emulator.emulation.melonds
 
 import android.content.Context
 import com.mochi.emulator.common.model.ConsoleType
+import com.mochi.emulator.common.model.ControllerInput
 import com.mochi.emulator.common.model.CoreFeatures
 import com.mochi.emulator.common.model.CoreInfo
 import com.mochi.emulator.common.model.EmulatorConfig
 import com.mochi.emulator.common.model.ScreenLayout
-import com.mochi.emulator.emulatorapi.ControllerInput
 import com.mochi.emulator.emulatorapi.CoreOption
 import com.mochi.emulator.emulatorapi.EmulatorCore
+import com.mochi.emulator.emulatorapi.OptionType
 import com.mochi.emulator.emulatorapi.FrameData
 import com.mochi.emulator.emulatorapi.FrameFormat
 import com.mochi.emulator.emulatorapi.MemoryDomain
@@ -154,7 +155,7 @@ class MelondsCore(
         }
     }
 
-    override suspend fun loadGame(path: String, type: ConsoleType? = null): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun loadGame(path: String, type: ConsoleType?): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             currentRomPath = path
             val success = nativeLoadGame(path)
@@ -169,7 +170,7 @@ class MelondsCore(
         }
     }
 
-    override suspend fun loadGameFromBytes(data: ByteArray, fileName: String, type: ConsoleType? = null): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun loadGameFromBytes(data: ByteArray, fileName: String, type: ConsoleType?): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val success = nativeLoadGameFromBytes(data, fileName)
             if (success) {
@@ -223,7 +224,7 @@ class MelondsCore(
         }
     }
 
-    override suspend fun saveState(slot: Int, name: String? = null): Result<SaveStateData> = withContext(Dispatchers.IO) {
+    override suspend fun saveState(slot: Int, name: String?): Result<SaveStateData> = withContext(Dispatchers.IO) {
         try {
             val data = nativeSaveState(slot)
             if (data != null) {
@@ -385,21 +386,21 @@ class MelondsCore(
 
     override suspend fun getCoreOptions(): Result<List<CoreOption>> = withContext(Dispatchers.IO) {
         val options = listOf(
-            CoreOption("bios_path", "BIOS Path", "Path to DS BIOS files (bios7.bin, bios9.bin, firmware.bin)", CoreOption.OptionType.STRING, ""),
-            CoreOption("screen_layout", "Screen Layout", "How to display dual screens", CoreOption.OptionType.ENUM, "VERTICAL",
+            CoreOption("bios_path", "BIOS Path", "Path to DS BIOS files (bios7.bin, bios9.bin, firmware.bin)", OptionType.STRING, ""),
+            CoreOption("screen_layout", "Screen Layout", "How to display dual screens", OptionType.ENUM, "VERTICAL",
                 listOf("AUTO", "VERTICAL", "HORIZONTAL", "SIDE_BY_SIDE", "TOP_LARGE", "BOTTOM_LARGE", "SINGLE_TOP", "SINGLE_BOTTOM")),
-            CoreOption("swap_screens", "Swap Screens", "Swap top and bottom screens", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("gap_size", "Screen Gap", "Gap between screens in pixels", CoreOption.OptionType.INTEGER, "0", minValue = 0f, maxValue = 50f),
-            CoreOption("cpu_mode", "CPU Mode", "CPU emulation mode", CoreOption.OptionType.ENUM, "INTERPRETER", listOf("INTERPRETER", "JIT")),
-            CoreOption("frameskip", "Frame Skip", "Number of frames to skip", CoreOption.OptionType.INTEGER, "0", listOf("0", "1", "2", "3", "4", "5"), 0f, 5f),
-            CoreOption("vsync", "VSync", "Enable vertical sync", CoreOption.OptionType.BOOLEAN, "true"),
-            CoreOption("linear_filter", "Linear Filter", "Enable linear texture filtering", CoreOption.OptionType.BOOLEAN, "true"),
-            CoreOption("audio_sync", "Audio Sync", "Synchronize emulation to audio", CoreOption.OptionType.BOOLEAN, "true"),
-            CoreOption("mic_enabled", "Microphone", "Enable microphone input", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("mic_noise", "Microphone Noise", "Add noise to microphone input", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("cheats", "Cheats", "Enable cheat support", CoreOption.OptionType.BOOLEAN, "true"),
-            CoreOption("wifi_enabled", "WiFi", "Enable WiFi emulation", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("fast_forward", "Fast Forward Speed", "Fast forward multiplier", CoreOption.OptionType.FLOAT, "2.0", minValue = 1.0f, maxValue = 10.0f)
+            CoreOption("swap_screens", "Swap Screens", "Swap top and bottom screens", OptionType.BOOLEAN, "false"),
+            CoreOption("gap_size", "Screen Gap", "Gap between screens in pixels", OptionType.INTEGER, "0", minValue = 0f, maxValue = 50f),
+            CoreOption("cpu_mode", "CPU Mode", "CPU emulation mode", OptionType.ENUM, "INTERPRETER", listOf("INTERPRETER", "JIT")),
+            CoreOption("frameskip", "Frame Skip", "Number of frames to skip", OptionType.INTEGER, "0", listOf("0", "1", "2", "3", "4", "5"), 0f, 5f),
+            CoreOption("vsync", "VSync", "Enable vertical sync", OptionType.BOOLEAN, "true"),
+            CoreOption("linear_filter", "Linear Filter", "Enable linear texture filtering", OptionType.BOOLEAN, "true"),
+            CoreOption("audio_sync", "Audio Sync", "Synchronize emulation to audio", OptionType.BOOLEAN, "true"),
+            CoreOption("mic_enabled", "Microphone", "Enable microphone input", OptionType.BOOLEAN, "false"),
+            CoreOption("mic_noise", "Microphone Noise", "Add noise to microphone input", OptionType.BOOLEAN, "false"),
+            CoreOption("cheats", "Cheats", "Enable cheat support", OptionType.BOOLEAN, "true"),
+            CoreOption("wifi_enabled", "WiFi", "Enable WiFi emulation", OptionType.BOOLEAN, "false"),
+            CoreOption("fast_forward", "Fast Forward Speed", "Fast forward multiplier", OptionType.FLOAT, "2.0", minValue = 1.0f, maxValue = 10.0f)
         )
         Result.success(options)
     }

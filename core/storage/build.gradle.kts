@@ -1,8 +1,9 @@
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.dagger.hilt.android")
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -12,10 +13,6 @@ android {
     defaultConfig {
         minSdk = 24
         targetSdk = 35
-    }
-
-    buildFeatures {
-        compose = true
     }
 
     compileOptions {
@@ -37,12 +34,16 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
-
-    implementation(composeBom)
     implementation(project(":core:common"))
     implementation(project(":core:database"))
     implementation(project(":core:preferences"))
+
+    // Hilt/Dagger
+    implementation("com.google.dagger:hilt-android:2.50")
+    ksp("com.google.dagger:hilt-compiler:2.50")
+
+    // DocumentFile for SAF
+    implementation("androidx.documentfile:documentfile:1.0.1")
 
     // Coroutines & Flow
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

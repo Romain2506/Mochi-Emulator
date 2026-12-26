@@ -17,11 +17,8 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class SaveManager @Inject constructor(
+class SaveManager(
     private val context: Context,
     private val repository: SaveRepository,
     private val storageManager: StorageManager,

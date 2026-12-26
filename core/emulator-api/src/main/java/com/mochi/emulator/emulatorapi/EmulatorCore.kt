@@ -1,6 +1,7 @@
 package com.mochi.emulator.emulatorapi
 
 import com.mochi.emulator.common.model.ConsoleType
+import com.mochi.emulator.common.model.ControllerInput
 import com.mochi.emulator.common.model.CoreFeatures
 import com.mochi.emulator.common.model.CoreInfo
 import com.mochi.emulator.common.model.EmulatorConfig
@@ -275,23 +276,6 @@ sealed interface Result<out T> {
         is Failure -> this
     }
 }
-
-/**
- * Controller input state.
- */
-data class ControllerInput(
-    val buttons: Int = 0,           // Bitfield of button states
-    val analogStickLeft: Pair<Float, Float> = 0.0f to 0.0f,  // -1.0 to 1.0
-    val analogStickRight: Pair<Float, Float> = 0.0f to 0.0f,
-    val triggerLeft: Float = 0.0f,   // 0.0 to 1.0
-    val triggerRight: Float = 0.0f,
-    val motionX: Float = 0.0f,
-    val motionY: Float = 0.0f,
-    val motionZ: Float = 0.0f,
-    val touchX: Float = -1.0f,       // -1 = not touching
-    val touchY: Float = -1.0f,
-    val touchPressure: Float = 0.0f,
-)
 
 /**
  * Save state data returned after saving.

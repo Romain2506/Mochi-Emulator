@@ -124,11 +124,27 @@ enum class ThemeMode {
     AMOLED
 }
 
+val ThemeMode.displayName: String
+    get() = when (this) {
+        ThemeMode.SYSTEM -> "System"
+        ThemeMode.LIGHT -> "Light"
+        ThemeMode.DARK -> "Dark"
+        ThemeMode.AMOLED -> "AMOLED"
+    }
+
 data class MochiColors(
     val primary: Color,
     val primaryContainer: Color,
     val onPrimary: Color,
     val onPrimaryContainer: Color,
+    val secondary: Color,
+    val secondaryContainer: Color,
+    val onSecondary: Color,
+    val onSecondaryContainer: Color,
+    val tertiary: Color,
+    val tertiaryContainer: Color,
+    val onTertiary: Color,
+    val onTertiaryContainer: Color,
     val surface: Color,
     val surfaceContainer: Color,
     val surfaceContainerHigh: Color,
@@ -137,6 +153,19 @@ data class MochiColors(
     val onSurfaceVariant: Color,
     val outline: Color,
     val outlineVariant: Color,
+    // Additional Material3 colors
+    val onBackground: Color,
+    val error: Color,
+    val errorContainer: Color,
+    val onError: Color,
+    val onErrorContainer: Color,
+    val inverseSurface: Color,
+    val inverseOnSurface: Color,
+    val inversePrimary: Color,
+    // Semantic colors for UI states
+    val info: Color,
+    val warning: Color,
+    val success: Color,
     // Gaming-specific colors
     val gameBoyGreen: Color = Color(0xFF8BAC0F),
     val gameBoyDarkGreen: Color = Color(0xFF0F380F),
@@ -179,6 +208,14 @@ fun MochiTheme(
             primaryContainer = colorScheme.primaryContainer,
             onPrimary = colorScheme.onPrimary,
             onPrimaryContainer = colorScheme.onPrimaryContainer,
+            secondary = colorScheme.secondary,
+            secondaryContainer = colorScheme.secondaryContainer,
+            onSecondary = colorScheme.onSecondary,
+            onSecondaryContainer = colorScheme.onSecondaryContainer,
+            tertiary = colorScheme.tertiary,
+            tertiaryContainer = colorScheme.tertiaryContainer,
+            onTertiary = colorScheme.onTertiary,
+            onTertiaryContainer = colorScheme.onTertiaryContainer,
             surface = colorScheme.surface,
             surfaceContainer = colorScheme.surfaceContainer,
             surfaceContainerHigh = colorScheme.surfaceContainerHigh,
@@ -187,6 +224,19 @@ fun MochiTheme(
             onSurfaceVariant = colorScheme.onSurfaceVariant,
             outline = colorScheme.outline,
             outlineVariant = colorScheme.outlineVariant,
+            // Additional Material3 colors
+            onBackground = colorScheme.onBackground,
+            error = colorScheme.error,
+            errorContainer = colorScheme.errorContainer,
+            onError = colorScheme.onError,
+            onErrorContainer = colorScheme.onErrorContainer,
+            inverseSurface = colorScheme.inverseSurface,
+            inverseOnSurface = colorScheme.inverseOnSurface,
+            inversePrimary = colorScheme.inversePrimary,
+            // Semantic colors for UI states
+            info = Color(0xFF4A7ABC),      // Blue for info
+            warning = Color(0xFFF5D58A),   // Yellow for warning
+            success = Color(0xFF4CAF50),   // Green for success
         )
     }
 
@@ -211,6 +261,14 @@ val LocalMochiColors = staticCompositionLocalOf { MochiColors(
     primaryContainer = Color.Unspecified,
     onPrimary = Color.Unspecified,
     onPrimaryContainer = Color.Unspecified,
+    secondary = Color.Unspecified,
+    secondaryContainer = Color.Unspecified,
+    onSecondary = Color.Unspecified,
+    onSecondaryContainer = Color.Unspecified,
+    tertiary = Color.Unspecified,
+    tertiaryContainer = Color.Unspecified,
+    onTertiary = Color.Unspecified,
+    onTertiaryContainer = Color.Unspecified,
     surface = Color.Unspecified,
     surfaceContainer = Color.Unspecified,
     surfaceContainerHigh = Color.Unspecified,
@@ -219,6 +277,19 @@ val LocalMochiColors = staticCompositionLocalOf { MochiColors(
     onSurfaceVariant = Color.Unspecified,
     outline = Color.Unspecified,
     outlineVariant = Color.Unspecified,
+    // Additional Material3 colors
+    onBackground = Color.Unspecified,
+    error = Color.Unspecified,
+    errorContainer = Color.Unspecified,
+    onError = Color.Unspecified,
+    onErrorContainer = Color.Unspecified,
+    inverseSurface = Color.Unspecified,
+    inverseOnSurface = Color.Unspecified,
+    inversePrimary = Color.Unspecified,
+    // Semantic colors for UI states
+    info = Color.Unspecified,
+    warning = Color.Unspecified,
+    success = Color.Unspecified,
 ) }
 
 val LocalThemeMode = staticCompositionLocalOf { ThemeMode.SYSTEM }

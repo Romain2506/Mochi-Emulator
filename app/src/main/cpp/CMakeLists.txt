@@ -38,6 +38,15 @@ if(ANDROID)
 
     find_library(android-lib android)
     find_library(log-lib log)
+
+    # Include NDK cpu-features library for CPU feature detection
+    if(ANDROID_NDK)
+        set(CPUFEATURES_SRC "${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c")
+        if(EXISTS "${CPUFEATURES_SRC}")
+            add_library(cpufeatures STATIC "${CPUFEATURES_SRC}")
+            target_include_directories(cpufeatures PUBLIC "${ANDROID_NDK}/sources/android/cpufeatures")
+        endif()
+    endif()
 endif()
 
 # This is a placeholder for any app-level native code
@@ -52,6 +61,7 @@ add_library(mochi_platform SHARED
 target_link_libraries(mochi_platform
     ${android-lib}
     ${log-lib}
+    cpufeatures
 )
 
 target_include_directories(mochi_platform PRIVATE

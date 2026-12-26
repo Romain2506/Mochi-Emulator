@@ -1,12 +1,12 @@
 package com.mochi.emulator.emulatormanager
 
 import com.mochi.emulator.common.model.ConsoleType
+import com.mochi.emulator.common.model.ControllerInput
 import com.mochi.emulator.common.model.CoreFeatures
 import com.mochi.emulator.common.model.CoreInfo
 import com.mochi.emulator.common.model.EmulatorConfig
 import com.mochi.emulator.common.model.GameMetadata
 import com.mochi.emulator.database.entity.Game
-import com.mochi.emulator.emulatorapi.ControllerInput
 import com.mochi.emulator.emulatorapi.EmulatorCallback
 import com.mochi.emulator.emulatorapi.EmulatorCore
 import com.mochi.emulator.emulatorapi.EmulatorFactory
@@ -70,7 +70,7 @@ class EmulatorManager @Inject constructor(
 
     suspend fun createInstance(config: EmulatorInstanceConfig): Result<EmulatorInstance> {
         return try {
-            val factory = factories.find { it.getCoreInfo(config.consoleType)?.coreId == config.coreId }
+            val factory = factories.find { it.getCoreInfo(config.consoleType)?.id == config.coreId }
                 ?: factories.find { config.consoleType in it.getSupportedConsoles() }
 
             val core = factory?.createCore(config.consoleType)
@@ -80,13 +80,15 @@ class EmulatorManager @Inject constructor(
             val initResult = core.initialize(config.config)
 
             if (initResult.isFailure()) {
-                return Result.failure("Failed to initialize core: ${initResult.getOrNull()?.error}")
+                val errorMsg = (initResult as? Result.Failure)?.error ?: "Unknown error"
+                return Result.failure("Failed to initialize core: $errorMsg")
             }
 
             val loadResult = core.loadGame(config.romPath)
             if (loadResult.isFailure()) {
                 core.release()
-                return Result.failure("Failed to load game: ${loadResult.getOrNull()?.error}")
+                val errorMsg = (loadResult as? Result.Failure)?.error ?: "Unknown error"
+                return Result.failure("Failed to load game: $errorMsg")
             }
 
             activeEmulators[config.romPath.hashCode().toLong()] = instance

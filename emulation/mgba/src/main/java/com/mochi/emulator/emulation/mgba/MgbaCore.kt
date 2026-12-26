@@ -3,15 +3,16 @@ package com.mochi.emulator.emulation.mgba
 import android.content.Context
 import android.net.Uri
 import com.mochi.emulator.common.model.ConsoleType
+import com.mochi.emulator.common.model.ControllerInput
 import com.mochi.emulator.common.model.CoreFeatures
 import com.mochi.emulator.common.model.CoreInfo
 import com.mochi.emulator.common.model.EmulatorConfig
-import com.mochi.emulator.emulatorapi.ControllerInput
 import com.mochi.emulator.emulatorapi.CoreOption
 import com.mochi.emulator.emulatorapi.EmulatorCore
 import com.mochi.emulator.emulatorapi.FrameData
 import com.mochi.emulator.emulatorapi.FrameFormat
 import com.mochi.emulator.emulatorapi.MemoryDomain
+import com.mochi.emulator.emulatorapi.OptionType
 import com.mochi.emulator.emulatorapi.Result
 import com.mochi.emulator.emulatorapi.SaveStateData
 import com.mochi.emulator.emulatorapi.SaveStateInfo
@@ -20,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -39,6 +39,11 @@ class MgbaCore(
     companion object {
         private var isLibraryLoaded = false
         private val loadLock = Any()
+
+        // Console type constants for native
+        const val CONSOLE_GBA = 0
+        const val CONSOLE_GB = 1
+        const val CONSOLE_GBC = 2
 
         fun loadLibrary() {
             synchronized(loadLock) {
@@ -79,13 +84,6 @@ class MgbaCore(
     external fun nativeSetRumble(enabled: Boolean): Unit
     external fun nativeSetMotionData(x: Float, y: Float, z: Float): Unit
     external fun nativeRelease(): Unit
-
-    // Console type constants for native
-    private companion object {
-        const val CONSOLE_GBA = 0
-        const val CONSOLE_GB = 1
-        const val CONSOLE_GBC = 2
-    }
 
     // Core properties
     override val coreId = "mgba"
@@ -155,7 +153,7 @@ class MgbaCore(
         }
     }
 
-    override suspend fun loadGame(path: String, type: ConsoleType? = null): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun loadGame(path: String, type: ConsoleType?): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             currentRomPath = path
             currentConsoleType = type ?: detectConsoleType(path)
@@ -188,7 +186,7 @@ class MgbaCore(
         }
     }
 
-    override suspend fun loadGameFromBytes(data: ByteArray, fileName: String, type: ConsoleType? = null): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun loadGameFromBytes(data: ByteArray, fileName: String, type: ConsoleType?): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             currentConsoleType = type ?: detectConsoleType(fileName)
             val nativeConsoleType = when (currentConsoleType) {
@@ -259,7 +257,7 @@ class MgbaCore(
         }
     }
 
-    override suspend fun saveState(slot: Int, name: String? = null): Result<SaveStateData> = withContext(Dispatchers.IO) {
+    override suspend fun saveState(slot: Int, name: String?): Result<SaveStateData> = withContext(Dispatchers.IO) {
         try {
             val data = nativeSaveState(slot)
             if (data != null) {
@@ -409,19 +407,19 @@ class MgbaCore(
 
     override suspend fun getCoreOptions(): Result<List<CoreOption>> = withContext(Dispatchers.IO) {
         val options = listOf(
-            CoreOption("gba_bios", "GBA BIOS", "Use GBA BIOS file (required for accurate emulation)", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("gb_bios", "GB/GBC BIOS", "Use Game Boy BIOS file", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("skip_bios", "Skip BIOS", "Skip BIOS intro animation", CoreOption.OptionType.BOOLEAN, "true"),
-            CoreOption("rtc", "Real Time Clock", "Enable RTC for Pokemon games", CoreOption.OptionType.BOOLEAN, "true"),
-            CoreOption("mirroring", "Screen Mirroring", "Enable screen mirroring mode", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("frameskip", "Frame Skip", "Number of frames to skip", CoreOption.OptionType.INTEGER, "0", listOf("0", "1", "2", "3", "4", "5"), 0f, 5f),
-            CoreOption("rewind", "Rewind", "Enable rewind feature", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("cheats", "Cheats", "Enable cheat support", CoreOption.OptionType.BOOLEAN, "true"),
-            CoreOption("solar_sensor", "Solar Sensor", "Emulate Boktai solar sensor", CoreOption.OptionType.INTEGER, "0", listOf("0", "1", "2", "3", "4"), 0f, 4f),
-            CoreOption("gyroscope", "Gyroscope", "Enable gyroscope emulation", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("link_cable", "Link Cable", "Enable link cable emulation", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("rumble", "Rumble", "Enable rumble feedback", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("fast_forward", "Fast Forward Speed", "Fast forward multiplier", CoreOption.OptionType.FLOAT, "2.0", minValue = 1.0f, maxValue = 10.0f)
+            CoreOption("gba_bios", "GBA BIOS", "Use GBA BIOS file (required for accurate emulation)", OptionType.BOOLEAN, "false"),
+            CoreOption("gb_bios", "GB/GBC BIOS", "Use Game Boy BIOS file", OptionType.BOOLEAN, "false"),
+            CoreOption("skip_bios", "Skip BIOS", "Skip BIOS intro animation", OptionType.BOOLEAN, "true"),
+            CoreOption("rtc", "Real Time Clock", "Enable RTC for Pokemon games", OptionType.BOOLEAN, "true"),
+            CoreOption("mirroring", "Screen Mirroring", "Enable screen mirroring mode", OptionType.BOOLEAN, "false"),
+            CoreOption("frameskip", "Frame Skip", "Number of frames to skip", OptionType.INTEGER, "0", listOf("0", "1", "2", "3", "4", "5"), 0f, 5f),
+            CoreOption("rewind", "Rewind", "Enable rewind feature", OptionType.BOOLEAN, "false"),
+            CoreOption("cheats", "Cheats", "Enable cheat support", OptionType.BOOLEAN, "true"),
+            CoreOption("solar_sensor", "Solar Sensor", "Emulate Boktai solar sensor", OptionType.INTEGER, "0", listOf("0", "1", "2", "3", "4"), 0f, 4f),
+            CoreOption("gyroscope", "Gyroscope", "Enable gyroscope emulation", OptionType.BOOLEAN, "false"),
+            CoreOption("link_cable", "Link Cable", "Enable link cable emulation", OptionType.BOOLEAN, "false"),
+            CoreOption("rumble", "Rumble", "Enable rumble feedback", OptionType.BOOLEAN, "false"),
+            CoreOption("fast_forward", "Fast Forward Speed", "Fast forward multiplier", OptionType.FLOAT, "2.0", minValue = 1.0f, maxValue = 10.0f)
         )
         Result.success(options)
     }
@@ -520,7 +518,7 @@ class MgbaCore(
     }
 
     override suspend fun swapScreens(swap: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
-        nativeSwapScreens(swap)
+        // Not applicable for GBA (single screen)
         Result.success(Unit)
     }
 

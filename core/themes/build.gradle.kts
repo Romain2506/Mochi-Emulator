@@ -1,8 +1,9 @@
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.dagger.hilt.android") version "2.50"
+    id("com.google.devtools.ksp") version "2.0.21-1.0.27"
 }
 
 android {
@@ -12,10 +13,6 @@ android {
     defaultConfig {
         minSdk = 24
         targetSdk = 35
-    }
-
-    buildFeatures {
-        compose = true
     }
 
     compileOptions {
@@ -37,18 +34,20 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
-
-    implementation(composeBom)
     implementation(project(":core:common"))
     implementation(project(":core:preferences"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:database"))
 
     // Coroutines & Flow
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     // Serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+
+    // Hilt
+    implementation("com.google.dagger:hilt-android:2.50")
+    ksp("com.google.dagger:hilt-compiler:2.50")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

@@ -8,15 +8,15 @@ import android.view.MotionEvent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.OnLifecycleEvent
-import com.mochi.emulator.emulatorapi.ControllerInput
+import com.mochi.emulator.common.model.ControllerInput
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.shareIn
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -188,8 +188,20 @@ class InputManager @Inject constructor(
                        device.getMotionRange(MotionEvent.AXIS_GENERIC_2) != null ||
                        device.getMotionRange(MotionEvent.AXIS_GENERIC_3) != null
 
-        val hasBattery = device.batteryState != null
-        val batteryLevel = device.batteryState?.batteryLevel?.toInt() ?: -1
+        val hasBattery = if (android.os.Build.VERSION.SDK_INT >= 31) device.batteryState != null else false
+        val batteryLevel = if (android.os.Build.VERSION.SDK_INT >= 31) {
+            // Use reflection to access batteryLevel which is only available on API 31+
+            try {
+                val batteryState = device.batteryState
+                if (batteryState != null) {
+                    val batteryLevelField = batteryState.javaClass.getDeclaredField("batteryLevel")
+                    batteryLevelField.isAccessible = true
+                    batteryLevelField.get(batteryState) as? Int ?: -1
+                } else -1
+            } catch (e: Exception) {
+                -1
+            }
+        } else -1
 
         return ControllerInfo(
             deviceId = device.id,

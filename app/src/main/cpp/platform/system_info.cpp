@@ -6,6 +6,9 @@
 #include <android/log.h>
 #include <android/api-level.h>
 #include <sys/system_properties.h>
+#include <sys/sysinfo.h>
+#include <sys/statfs.h>
+#include <unistd.h>
 #include <cpu-features.h>
 #include <string>
 #include <sstream>
@@ -71,7 +74,7 @@ uint64_t getCpuFeatures() {
         if (cpuFeatures & ANDROID_CPU_ARM_FEATURE_VFPv3) {
             features |= 1 << 1; // VFPv3
         }
-        if (cpuFeatures & ANDROID_CPU_ARM_FEATURE_VFPv3_D32) {
+        if (cpuFeatures & ANDROID_CPU_ARM_FEATURE_VFP_D32) {
             features |= 1 << 2; // VFPv3-D32
         }
         if (android_getCpuFamily() == ANDROID_CPU_FAMILY_ARM64) {

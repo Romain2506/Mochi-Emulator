@@ -5,11 +5,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -24,7 +27,7 @@ class StorageManager @Inject constructor(
     val appFilesDir: File = context.filesDir
     val appCacheDir: File = context.cacheDir
     val appExternalFilesDir: File? = context.getExternalFilesDir(null)
-    val appExternalCacheDir: File? = context.getExternalCacheDir(null)
+    val appExternalCacheDir: File? = context.getExternalCacheDir()
 
     // Custom directories
     val romsDir: File = File(appFilesDir, "roms").apply { mkdirs() }
@@ -307,6 +310,11 @@ class StorageManager @Inject constructor(
     sealed interface Result<out T> {
         data class Success<out T>(val value: T) : Result<T>
         data class Failure(val error: String, val cause: Throwable? = null) : Result<Nothing>
+
+        fun getOrThrow(): T = when (this) {
+            is Success -> value
+            is Failure -> throw cause ?: RuntimeException(error)
+        }
 
         companion object {
             fun <T> success(value: T): Result<T> = Success(value)

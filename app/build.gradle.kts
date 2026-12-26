@@ -48,12 +48,6 @@ android {
             keyAlias = System.getenv("KEY_ALIAS")
             keyPassword = System.getenv("KEY_PASSWORD")
         }
-        getByName("debug") {
-            storeFile = rootProject.file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
     }
 
     buildTypes {
@@ -64,7 +58,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            if (!System.getenv("KEYSTORE_PATH").isNullOrBlank()) signingConfig = signingConfigs.getByName("release")
         }
         debug {
             isMinifyEnabled = false
@@ -112,7 +106,7 @@ android {
     }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.00")
+    val composeBom = platform("androidx.compose:compose-bom:2025.08.00")
 
     implementation(composeBom)
 
@@ -187,8 +181,8 @@ dependencies {
     implementation("androidx.datastore:datastore-core:1.1.1")
 
     // Hilt
-    implementation("com.google.dagger:hilt-android:2.51")
-    ksp("com.google.dagger:hilt-compiler:2.51")
+    implementation("com.google.dagger:hilt-android:2.50")
+    ksp("com.google.dagger:hilt-compiler:2.50")
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
 
     // Coroutines & Flow
@@ -219,5 +213,5 @@ dependencies {
     androidTestImplementation("androidx.test:rules:1.5.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.6.10")
     androidTestImplementation("com.google.dagger:hilt-android-testing:2.51")
-    kspAndroidTest("com.google.dagger:hilt-compiler:2.51")
+    kspAndroidTest("com.google.dagger:hilt-compiler:2.50")
 }

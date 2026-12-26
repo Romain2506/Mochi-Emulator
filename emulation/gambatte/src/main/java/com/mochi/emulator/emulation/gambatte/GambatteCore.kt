@@ -3,15 +3,16 @@ package com.mochi.emulator.emulation.gambatte
 import android.content.Context
 import android.net.Uri
 import com.mochi.emulator.common.model.ConsoleType
+import com.mochi.emulator.common.model.ControllerInput
 import com.mochi.emulator.common.model.CoreFeatures
 import com.mochi.emulator.common.model.CoreInfo
 import com.mochi.emulator.common.model.EmulatorConfig
-import com.mochi.emulator.emulatorapi.ControllerInput
 import com.mochi.emulator.emulatorapi.CoreOption
 import com.mochi.emulator.emulatorapi.EmulatorCore
 import com.mochi.emulator.emulatorapi.FrameData
 import com.mochi.emulator.emulatorapi.FrameFormat
 import com.mochi.emulator.emulatorapi.MemoryDomain
+import com.mochi.emulator.emulatorapi.OptionType
 import com.mochi.emulator.emulatorapi.Result
 import com.mochi.emulator.emulatorapi.SaveStateData
 import com.mochi.emulator.emulatorapi.SaveStateInfo
@@ -20,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -144,7 +144,7 @@ class GambatteCore(
         }
     }
 
-    override suspend fun loadGame(path: String, type: ConsoleType? = null): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun loadGame(path: String, type: ConsoleType?): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             currentRomPath = path
             val success = nativeLoadGame(path)
@@ -162,7 +162,7 @@ class GambatteCore(
         }
     }
 
-    override suspend fun loadGameFromBytes(data: ByteArray, fileName: String, type: ConsoleType? = null): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun loadGameFromBytes(data: ByteArray, fileName: String, type: ConsoleType?): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val success = nativeLoadGameFromBytes(data, fileName)
             if (success) {
@@ -216,7 +216,7 @@ class GambatteCore(
         }
     }
 
-    override suspend fun saveState(slot: Int, name: String? = null): Result<SaveStateData> = withContext(Dispatchers.IO) {
+    override suspend fun saveState(slot: Int, name: String?): Result<SaveStateData> = withContext(Dispatchers.IO) {
         try {
             val data = nativeSaveState(slot)
             if (data != null) {
@@ -364,14 +364,14 @@ class GambatteCore(
 
     override suspend fun getCoreOptions(): Result<List<CoreOption>> = withContext(Dispatchers.IO) {
         val options = listOf(
-            CoreOption("color_correction", "Color Correction", "Enable Game Boy Color color correction", CoreOption.OptionType.BOOLEAN, "true"),
-            CoreOption("color_correction_mode", "Color Correction Mode", "Color correction algorithm", CoreOption.OptionType.INTEGER, "0", listOf("0", "1", "2", "3"), 0f, 3f),
-            CoreOption("dark_filter", "Dark Filter", "LCD dark filter level", CoreOption.OptionType.INTEGER, "0", listOf("0", "1", "2", "3"), 0f, 3f),
-            CoreOption("game_genie", "Game Genie Codes", "Game Genie cheat codes (semicolon separated)", CoreOption.OptionType.STRING, ""),
-            CoreOption("game_shark", "Game Shark Codes", "Game Shark cheat codes (semicolon separated)", CoreOption.OptionType.STRING, ""),
-            CoreOption("clear_cheats", "Clear All Cheats", "Clear all active cheat codes", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("force_dmg", "Force DMG Mode", "Force Game Boy mode even for GBC games", CoreOption.OptionType.BOOLEAN, "false"),
-            CoreOption("gba_cgb", "GBA CGB Mode", "Emulate as GBA running CGB game", CoreOption.OptionType.BOOLEAN, "false")
+            CoreOption("color_correction", "Color Correction", "Enable Game Boy Color color correction", OptionType.BOOLEAN, "true"),
+            CoreOption("color_correction_mode", "Color Correction Mode", "Color correction algorithm", OptionType.INTEGER, "0", listOf("0", "1", "2", "3"), 0f, 3f),
+            CoreOption("dark_filter", "Dark Filter", "LCD dark filter level", OptionType.INTEGER, "0", listOf("0", "1", "2", "3"), 0f, 3f),
+            CoreOption("game_genie", "Game Genie Codes", "Game Genie cheat codes (semicolon separated)", OptionType.STRING, ""),
+            CoreOption("game_shark", "Game Shark Codes", "Game Shark cheat codes (semicolon separated)", OptionType.STRING, ""),
+            CoreOption("clear_cheats", "Clear All Cheats", "Clear all active cheat codes", OptionType.BOOLEAN, "false"),
+            CoreOption("force_dmg", "Force DMG Mode", "Force Game Boy mode even for GBC games", OptionType.BOOLEAN, "false"),
+            CoreOption("gba_cgb", "GBA CGB Mode", "Emulate as GBA running CGB game", OptionType.BOOLEAN, "false")
         )
         Result.success(options)
     }

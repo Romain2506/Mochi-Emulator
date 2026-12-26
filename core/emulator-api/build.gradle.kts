@@ -1,7 +1,6 @@
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
@@ -12,10 +11,6 @@ android {
     defaultConfig {
         minSdk = 24
         targetSdk = 35
-    }
-
-    buildFeatures {
-        compose = true
     }
 
     compileOptions {
@@ -37,13 +32,9 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
-
-    implementation(composeBom)
     implementation(project(":core:common"))
     implementation(project(":core:database"))
     implementation(project(":core:preferences"))
-    implementation(project(":core:input"))
 
     // Coroutines & Flow
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
