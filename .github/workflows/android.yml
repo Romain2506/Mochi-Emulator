@@ -37,7 +37,7 @@ jobs:
       - name: Android SDK and native sources
         shell: bash
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;26.1.10909125' 'cmake;3.22.1'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;26.1.10909125' 'cmake;3.22.1'
           bash download_cores.sh
           chmod +x gradlew
       - uses: github/codeql-action/init@v4
@@ -64,7 +64,7 @@ jobs:
             **/build/intermediates/merged_native_libs/**/*.so
           retention-days: 7
       - uses: github/codeql-action/analyze@v4
-        if: success()
+        if: ${{ !cancelled() && hashFiles('gradle.log') != '' }}
       - name: OWASP dependencies
         if: ${{ !cancelled() && hashFiles('gradle.log') != '' }}
         shell: bash
