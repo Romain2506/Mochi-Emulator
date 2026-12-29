@@ -25,6 +25,8 @@ android {
             useSupportLibrary = true
         }
 
+        ndk { abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a")) }
+
         externalNativeBuild {
             cmake {
                 cppFlags.addAll(listOf("-std=c++17", "-frtti", "-fexceptions"))
