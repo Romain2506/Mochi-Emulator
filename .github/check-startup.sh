@@ -7,14 +7,15 @@ mkdir -p smoke
 trap 'adb logcat -b crash -d > smoke/crash.txt' EXIT
 apk=app/build/outputs/apk/debug/app-debug.apk
 unzip -Z1 "$apk" | grep "^lib/" | tee smoke/libraries.txt
-for abi in arm64-v8a armeabi-v7a; do
+for abi in arm64-v8a armeabi-v7a x86_64; do
     for core in gambatte mgba melonds; do
         grep -Fx "lib/$abi/lib$core-jni.so" smoke/libraries.txt
     done
 done
-adb shell getprop ro.product.cpu.abilist
-adb install "$apk"
-adb shell dumpsys package "$pkg" | grep primaryCpuAbi
+adb shell getprop ro.product.cpu.abilist | tee smoke/abi.txt
+adb install "$apk" 2>&1 | tee smoke/install.txt
+adb shell dumpsys package "$pkg" > smoke/package.txt
+grep -F "primaryCpuAbi=x86_64" smoke/package.txt
 adb shell settings put system accelerometer_rotation 1
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard

@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+val targetAbis = if (providers.gradleProperty("mochiTestEmulator").orNull == "true")
+    listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+else listOf("arm64-v8a", "armeabi-v7a")
+
 android {
     namespace = "com.mochi.emulator.emulation.melonds"
     compileSdk = 35
@@ -17,7 +21,7 @@ android {
             cmake {
                 cppFlags.addAll(listOf("-std=c++17", "-frtti", "-fexceptions"))
                 arguments.addAll(listOf("-DANDROID_STL=c++_shared"))
-                abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
+                abiFilters.addAll(targetAbis)
             }
         }
     }
