@@ -1,0 +1,195 @@
+package com.mochi.emulator
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+@Composable
+private fun Action(icon: ImageVector, label: String, click: () -> Unit) {
+    IconButton(onClick = click) { Icon(icon, contentDescription = label) }
+}
+
+@Composable
+internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snackbar: SnackbarHostState,
+    onSettings: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
+    onPlay: (Cartridge) -> Unit, onLink: () -> Unit) {
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var favorites by rememberSaveable { mutableStateOf(false) }
+    val visible = remember(games, query, favorites) {
+        val q = query.trim()
+        games.filter { (!favorites || it.favorite) &&
+            (it.title.contains(q, true) || it.type.contains(q, true)) }
+    }
+    fun closeSearch() { searching = false; query = "" }
+    BackHandler(searching) { closeSearch() }
+    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (searching) {
+                    val focus = remember { FocusRequester() }
+                    OutlinedTextField(query, { query = it }, singleLine = true,
+                        modifier = Modifier.weight(1f).focusRequester(focus),
+                        placeholder = { Text(t("Titre ou console", "Game or console")) },
+                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                        trailingIcon = { Action(Icons.Default.Close, t.close) { closeSearch() } })
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                } else {
+                    Icon(Icons.Default.SportsEsports, null, tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp))
+                    Text("Mochi", Modifier.weight(1f).padding(start = 8.dp),
+                        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Action(Icons.Default.Search, t.search) { searching = true }
+                    Action(Icons.Default.People, t.multiplayer, onLink)
+                    Action(Icons.Default.Settings, t.settings, onSettings)
+                }
+            }
+        },
+        floatingActionButton = {
+            if (games.isNotEmpty() && !busy) {
+                ExtendedFloatingActionButton(onClick = onImport, icon = { Icon(Icons.Default.Add, null) },
+                    text = { Text(t.importRoms) })
+            }
+        }) { content ->
+        Column(Modifier.fillMaxSize().padding(content).padding(horizontal = 16.dp)) {
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (games.isEmpty()) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(100.dp).clip(RoundedCornerShape(32.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.VideogameAsset, null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(56.dp))
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Text(t("Ta bibliothèque", "Your library"), style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold)
+                    Text(t("Ajoute tes jeux depuis ton appareil.", "Add games from your device."),
+                        Modifier.padding(vertical = 8.dp))
+                    Button(enabled = !busy, onClick = onImport) {
+                        Icon(Icons.Default.FolderOpen, null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(t.importRoms)
+                    }
+                    Text("GB  ·  GBC  ·  GBA  ·  NDS", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.labelLarge)
+                    Text(t("ZIP accepté si la ROM est le premier fichier.", "ZIP supported with a ROM as its first file."),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!favorites, { favorites = false }, { Text(t("Tous", "All") + " · " + games.size) })
+                    FilterChip(favorites, { favorites = true }, { Text(t("Favoris", "Favorites")) })
+                }
+                if (visible.isEmpty()) Text(t("Aucun jeu trouvé", "No games found"), Modifier.padding(vertical = 24.dp))
+                LazyVerticalGrid(GridCells.Adaptive(148.dp), modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp)) {
+                    items(visible, key = { it.file.name }) { game ->
+                        Card(onClick = { onPlay(game) }, shape = RoundedCornerShape(20.dp)) {
+                            val accent = when (game.type) {
+                                "gba" -> Color(0xff544294)
+                                "gbc" -> Color(0xff923461)
+                                "nds" -> Color(0xff27558c)
+                                else -> Color(0xff256451)
+                            }
+                            Box(Modifier.fillMaxWidth().height(116.dp)
+                                .background(Brush.linearGradient(listOf(accent, Color(0xff19182c))))) {
+                                Text(game.type.uppercase(), Modifier.padding(12.dp), color = Color.White, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Default.PlayCircle, null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(48.dp))
+                                IconButton(onClick = { onFavorite(game) }, modifier = Modifier.align(Alignment.TopEnd)) {
+                                    Icon(if (game.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        t("Favori", "Favorite"), tint = if (game.favorite) Color(0xffffa7be) else Color.White)
+                                }
+                            }
+                            Text(game.title, Modifier.padding(12.dp), fontWeight = FontWeight.SemiBold, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PairDialog(t: Labels, choices: List<Cartridge>, first: Cartridge?,
+    onDismiss: () -> Unit, onPick: (Cartridge) -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(t.multiplayer) }, text = {
+        Column {
+            Text(t("Câble Link local sur un seul appareil. Choisis deux jeux GB ou GBC compatibles, ou deux fois le même.",
+                "Local Link Cable on this device. Choose two compatible GB or GBC games, or the same game twice."))
+            Spacer(Modifier.height(12.dp))
+            if (choices.isEmpty()) Text(t("Importe d’abord un jeu GB ou GBC.", "Import a GB or GBC game first."))
+            else {
+                Text(if (first == null) t("Joueur 1", "Player 1")
+                    else t("Joueur 2", "Player 2") + " · " + first.title, fontWeight = FontWeight.Bold)
+                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    items(choices) { game ->
+                        TextButton(onClick = { onPick(game) }) { Text(game.title + " · " + game.type.uppercase()) }
+                    }
+                }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text(t.close) } })
+}
+
+@Composable
+internal fun SettingsPage(t: Labels, volume: Float, dark: Boolean, haptics: Boolean, stats: Boolean,
+    onBack: () -> Unit, onLanguage: (Boolean) -> Unit, onVolume: (Float) -> Unit,
+    onDark: (Boolean) -> Unit, onVibrate: (Boolean) -> Unit, onStats: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Action(Icons.AutoMirrored.Filled.ArrowBack, t.back, onBack)
+            Text(t.settings, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        Text(t("Langue", "Language"), fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilterChip(t.french, { onLanguage(true) }, { Text("Français") })
+            FilterChip(!t.french, { onLanguage(false) }, { Text("English") })
+        }
+        HorizontalDivider()
+        Text(t.sound + " · " + (volume * 100).toInt() + " %")
+        Slider(volume, onVolume)
+        Preference(t("Vibrations des touches", "Touch feedback"), haptics, onVibrate)
+        Preference(t("Afficher les FPS", "Show FPS"), stats, onStats)
+        Preference(t("Thème sombre", "Dark theme"), dark, onDark)
+        Text(t("Les jeux et sauvegardes sont privés et locaux. Désinstaller Mochi efface ces copies.",
+            "Games and saves are private and local. Uninstalling Mochi removes these copies."),
+            style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun Preference(label: String, value: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Switch(value, onCheckedChange = change)
+    }
+}

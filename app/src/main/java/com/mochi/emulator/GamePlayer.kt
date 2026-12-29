@@ -1,0 +1,282 @@
+package com.mochi.emulator
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+import kotlin.math.min
+
+@Composable
+internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Float, vibrate: Boolean,
+    showFps: Boolean, onStarted: () -> Unit, onFailure: () -> Unit, onExit: () -> Unit) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    var paused by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(volume == 0f) }
+    var ready by remember { mutableStateOf(false) }
+    var fps by remember { mutableIntStateOf(0) }
+    val session = remember {
+        Playback(context.applicationContext, game, peer) { event ->
+            val message = when (event) {
+                Event.STARTED -> { ready = true; onStarted(); null }
+                Event.ERROR -> { onFailure(); null }
+                Event.SAVED -> t("Partie sauvegardée", "State saved")
+                Event.RESTORED -> t("Partie restaurée", "State loaded")
+                Event.NO_STATE -> t("Aucune sauvegarde compatible", "No compatible save")
+                Event.SAVE_ERROR -> t("Échec de la sauvegarde", "Save failed")
+                Event.AUDIO_ERROR -> t("Sortie audio indisponible", "Audio output unavailable")
+            }
+            if (message != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+    DisposableEffect(session, owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) { session.background = true; session.clearInput() }
+            if (event == Lifecycle.Event.ON_RESUME) session.background = false
+        }
+        session.volume = volume
+        session.background = !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        owner.lifecycle.addObserver(observer)
+        session.launch()
+        onDispose { owner.lifecycle.removeObserver(observer); session.close() }
+    }
+    LaunchedEffect(session, showFps) {
+        if (showFps) while (true) { delay(1000); fps = session.fps }
+    }
+    fun togglePause() {
+        paused = !paused
+        session.clearInput()
+        session.paused = paused
+    }
+    BackHandler { if (paused) onExit() else togglePause() }
+
+    Column(Modifier.fillMaxSize().background(Color(0xff10121b))) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onExit) { Icon(Icons.Default.Close, t.close, tint = Color.White) }
+            Text(if (showFps) "$fps FPS" else game.title, Modifier.weight(1f), color = Color.White,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (peer == null && !session.ds) {
+                IconButton(enabled = ready, onClick = { session.command = Command.SAVE }) {
+                    Icon(Icons.Default.Save, t("Sauvegarder", "Save"), tint = Color.White)
+                }
+                IconButton(enabled = ready, onClick = { session.command = Command.RESTORE }) {
+                    Icon(Icons.Default.Restore, t("Restaurer", "Load"), tint = Color.White)
+                }
+            }
+            IconButton(onClick = {
+                muted = !muted
+                session.volume = if (muted) 0f else volume.takeIf { it > 0 } ?: .7f
+            }) {
+                Icon(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                    t.sound, tint = Color.White)
+            }
+            IconButton(enabled = ready, onClick = { togglePause() }) {
+                Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                    if (paused) t("Reprendre", "Resume") else "Pause", tint = Color.White)
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val wide = maxWidth > maxHeight
+            when {
+                peer != null && wide -> Row(Modifier.fillMaxSize()) {
+                    repeat(2) { player ->
+                        PlayerHalf(session, player, vibrate, t, Modifier.weight(1f))
+                    }
+                }
+                peer != null -> Column(Modifier.fillMaxSize()) {
+                    repeat(2) { player ->
+                        PlayerHalf(session, player, vibrate, t, Modifier.weight(1f))
+                    }
+                }
+                wide -> Row(Modifier.fillMaxSize()) {
+                    Pad(session, 0, Side.LEFT, vibrate, Modifier.fillMaxHeight().weight(.24f))
+                    Screens(session, Modifier.fillMaxHeight().weight(.52f))
+                    Pad(session, 0, Side.RIGHT, vibrate, Modifier.fillMaxHeight().weight(.24f))
+                }
+                else -> Column(Modifier.fillMaxSize()) {
+                    Screens(session, Modifier.weight(1f).fillMaxWidth())
+                    Pad(session, 0, Side.BOTH, vibrate, Modifier.fillMaxWidth().height(minOf(maxHeight * .4f, 260.dp)))
+                }
+            }
+            if (!ready || paused) {
+                Box(Modifier.fillMaxSize().background(Color(0xb010121b)), contentAlignment = Alignment.Center) {
+                    if (!ready) CircularProgressIndicator()
+                    else Button(onClick = { togglePause() }) { Text(t("Reprendre", "Resume")) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerHalf(session: Playback, player: Int, vibrate: Boolean, t: Labels, modifier: Modifier) {
+    Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(t("Joueur", "Player") + " " + (player + 1), color = Color.White)
+        Display(session, player, Modifier.weight(1f).fillMaxWidth())
+        Pad(session, player, Side.BOTH, vibrate, Modifier.weight(.85f).fillMaxWidth())
+    }
+}
+
+@Composable
+private fun Screens(session: Playback, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
+        if (!session.ds) Display(session, 0, Modifier.fillMaxSize())
+        else if (maxWidth > maxHeight) Row(Modifier.fillMaxSize()) {
+            repeat(2) { Display(session, it, Modifier.weight(1f).fillMaxHeight()) }
+        } else Column(Modifier.fillMaxSize()) {
+            repeat(2) { Display(session, it, Modifier.weight(1f).fillMaxWidth()) }
+        }
+    }
+}
+
+@SuppressLint("ClickableViewAccessibility")
+@Composable
+private fun Display(session: Playback, player: Int, modifier: Modifier) {
+    AndroidView(modifier = modifier, factory = { context ->
+        SurfaceView(context).apply {
+            keepScreenOn = true
+            holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) { session.displays.set(player, holder) }
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+                override fun surfaceDestroyed(holder: SurfaceHolder) {
+                    session.displays.compareAndSet(player, holder, null)
+                    if (player == 1) session.stylus = -1
+                }
+            })
+            if (session.ds && player == 1) setOnTouchListener { view, event ->
+                val scale = min(view.width / 256f, view.height / 192f)
+                val x = ((event.x - (view.width - 256 * scale) / 2) / scale).toInt()
+                val y = ((event.y - (view.height - 192 * scale) / 2) / scale).toInt()
+                session.stylus = if (event.actionMasked == MotionEvent.ACTION_UP ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL || x !in 0..255 || y !in 0..191) -1
+                    else y * 256 + x
+                true
+            }
+        }
+    })
+}
+
+private enum class Side { LEFT, RIGHT, BOTH }
+
+@Composable
+private fun Pad(session: Playback, player: Int, side: Side, vibrate: Boolean, modifier: Modifier) {
+    AndroidView(modifier = modifier, factory = { context ->
+        TouchPad(context, session, player, side, vibrate)
+    })
+}
+
+private class TouchPad(context: Context, val session: Playback, val player: Int, val side: Side,
+    val vibrate: Boolean) : View(context) {
+    private data class Key(val label: String, val mask: Int, val x: Float, val y: Float, val r: Float)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; isFakeBoldText = true }
+    private val keys = ArrayList<Key>()
+    private var held = 0
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        keys.clear()
+        val span = if (side == Side.BOTH) w / 2f else w.toFloat()
+        val r = min(span / 7f, h / 10.8f)
+        fun add(text: String, mask: Int, x: Float, y: Float, radius: Float = r) {
+            keys.add(Key(text, mask, x, y, radius))
+        }
+        val cy = h * .49f
+        if (side != Side.RIGHT) {
+            val x = span * .5f
+            add("▲", 64, x, cy - 2*r)
+            add("▼", 128, x, cy + 2*r)
+            add("◀", 32, x - 2*r, cy)
+            add("▶", 16, x + 2*r, cy)
+            if (!session.game.linkable) add("L", 512, x, h * .1f)
+            add("SELECT", 4, x, h * .89f)
+        }
+        if (side != Side.LEFT) {
+            val x = w - span * .5f
+            if (session.ds) {
+                add("X", 1024, x, cy - 2*r)
+                add("Y", 2048, x - 2*r, cy)
+                add("B", 2, x, cy + 2*r)
+                add("A", 1, x + 2*r, cy)
+            } else {
+                add("B", 2, x - 1.4f*r, cy + .7f*r, 1.35f*r)
+                add("A", 1, x + 1.4f*r, cy - .7f*r, 1.35f*r)
+            }
+            if (!session.game.linkable) add("R", 256, x, h * .1f)
+            add("START", 8, x, h * .89f)
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        for (k in keys) {
+            val small = k.label.length > 1
+            paint.color = when {
+                held and k.mask != 0 -> 0xffcbb7ff.toInt()
+                k.mask <= 2 -> 0xff7453c8.toInt()
+                else -> 0xff30364b.toInt()
+            }
+            val rx = if (small) k.r * 2.2f else k.r
+            canvas.drawRoundRect(k.x-rx, k.y-k.r, k.x+rx, k.y+k.r, k.r, k.r, paint)
+            paint.color = if (held and k.mask != 0) 0xff161327.toInt() else android.graphics.Color.WHITE
+            paint.textSize = k.r * if (small) .61f else .88f
+            canvas.drawText(k.label, k.x, k.y - (paint.ascent() + paint.descent()) / 2, paint)
+        }
+    }
+
+    private fun update(mask: Int) {
+        if (held == mask) return
+        if (mask and held.inv() != 0 && vibrate) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        val old = held
+        held = mask
+        val pads = session.pads
+        while (true) {
+            val current = pads.get(player)
+            if (pads.compareAndSet(player, current, (current and old.inv()) or mask)) break
+        }
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() { update(0); super.onDetachedFromWindow() }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        var mask = 0
+        if (event.actionMasked != MotionEvent.ACTION_CANCEL && event.actionMasked != MotionEvent.ACTION_UP) {
+            for (i in 0 until event.pointerCount) {
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_UP && event.actionIndex == i) continue
+                for (k in keys) {
+                    val dx = (event.getX(i) - k.x) / if (k.label.length > 1) 2.2f else 1f
+                    val dy = event.getY(i) - k.y
+                    val range = if (k.mask in 16..128) 2.1f else 1.35f
+                    if (dx * dx + dy * dy <= k.r * k.r * range) mask = mask or k.mask
+                }
+            }
+        }
+        update(mask)
+        return true
+    }
+}

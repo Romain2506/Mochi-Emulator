@@ -2,28 +2,142 @@ package com.mochi.emulator
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import com.mochi.emulator.designsystem.theme.MochiTheme
-import com.mochi.emulator.features.home.HomeScreen
+import com.mochi.emulator.designsystem.theme.ThemeMode
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Enable edge-to-edge display
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        setContent {
-            MochiTheme {
-                Surface(
-                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    HomeScreen()
+        val library = RomLibrary(applicationContext)
+        setContent { Mochi(library) }
+    }
+}
+
+internal class Labels(val french: Boolean) {
+    operator fun invoke(fr: String, en: String) = if (french) fr else en
+    val settings get() = invoke("Paramètres", "Settings")
+    val search get() = invoke("Rechercher", "Search")
+    val importRoms get() = invoke("Importer des ROM", "Import ROMs")
+    val multiplayer get() = invoke("Deux joueurs", "Two players")
+    val close get() = invoke("Fermer", "Close")
+    val back get() = invoke("Retour", "Back")
+    val sound get() = invoke("Son", "Sound")
+}
+
+@Composable
+private fun Mochi(library: RomLibrary) {
+    val prefs = library.prefs
+    var french by remember { mutableStateOf(prefs.getBoolean("fr", true)) }
+    val t = remember(french) { Labels(french) }
+    var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
+    var volume by remember { mutableFloatStateOf(prefs.getFloat("volume", .7f)) }
+    var haptics by remember { mutableStateOf(prefs.getBoolean("vibrate", true)) }
+    var stats by remember { mutableStateOf(prefs.getBoolean("fps", false)) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var games by remember { mutableStateOf(emptyList<Cartridge>()) }
+    var change by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var active by remember { mutableStateOf<Pair<Cartridge, Cartridge?>?>(null) }
+    var pairing by remember { mutableStateOf(false) }
+    var first by remember { mutableStateOf<Cartridge?>(null) }
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(change) {
+        games = withContext(Dispatchers.IO) { library.list() }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
+        if (files.isEmpty()) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val imported = try {
+                withContext(Dispatchers.IO) {
+                    files.count { uri ->
+                        try {
+                            library.import(uri)
+                            true
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) { false }
+                    }
+                }
+            } finally { busy = false }
+            change++
+            val rejected = files.size - imported
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(if (rejected == 0) t("Import terminé · $imported", "Imported · $imported")
+                else t("$imported importée(s), $rejected refusée(s). Vérifie le format et l’espace libre.",
+                    "$imported imported, $rejected rejected. Check file formats and free space."))
+        }
+    }
+
+    fun launch(game: Cartridge, peer: Cartridge?) {
+        first = null
+        pairing = false
+        active = game to peer
+    }
+    fun leave() { active = null; change++ }
+
+    MochiTheme(darkTheme = dark, themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
+        val session = active
+        Surface(Modifier.fillMaxSize(), color = if (session != null) Color.Black else MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                when {
+                    session != null -> key(session) {
+                        GamePlayer(session.first, session.second, t, volume, haptics, stats,
+                            onStarted = {
+                                prefs.edit().putLong("played-" + session.first.id, System.currentTimeMillis()).apply()
+                            },
+                            onFailure = { leave(); failed = true },
+                            onExit = { leave() })
+                    }
+                    settings -> {
+                        BackHandler { settings = false }
+                        SettingsPage(t, volume, dark, haptics, stats,
+                            onBack = { settings = false },
+                            onLanguage = { french = it; prefs.edit().putBoolean("fr", it).apply() },
+                            onVolume = { volume = it; prefs.edit().putFloat("volume", it).apply() },
+                            onDark = { dark = it; prefs.edit().putBoolean("dark", it).apply() },
+                            onVibrate = { haptics = it; prefs.edit().putBoolean("vibrate", it).apply() },
+                            onStats = { stats = it; prefs.edit().putBoolean("fps", it).apply() })
+                    }
+                    else -> LibraryPage(t, games, busy, snackbar,
+                        onSettings = { settings = true },
+                        onImport = { picker.launch(arrayOf("*/*")) },
+                        onFavorite = { prefs.edit().putBoolean("star-" + it.id, !it.favorite).apply(); change++ },
+                        onPlay = { launch(it, null) },
+                        onLink = { pairing = true })
+                }
+                if (pairing) {
+                    PairDialog(t, games.filter { it.linkable }, first,
+                        onDismiss = { pairing = false; first = null },
+                        onPick = { game -> first?.let { launch(it, game) } ?: run { first = game } })
+                }
+                if (failed) {
+                    AlertDialog(onDismissRequest = { failed = false },
+                        title = { Text(t("Impossible de démarrer le jeu", "Unable to start game")) },
+                        text = { Text(t("Vérifie la ROM et sa compatibilité avec cette console. Les sauvegardes sont conservées.",
+                            "Check the ROM and its compatibility. Your saves have been kept.")) },
+                        confirmButton = { TextButton(onClick = { failed = false }) { Text(t.close) } })
                 }
             }
         }

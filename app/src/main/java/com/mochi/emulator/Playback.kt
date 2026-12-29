@@ -1,0 +1,260 @@
+package com.mochi.emulator
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
+import android.util.AtomicFile
+import android.view.SurfaceHolder
+import com.mochi.emulator.emulation.gambatte.GambatteCore
+import com.mochi.emulator.emulation.melonds.MelondsCore
+import com.mochi.emulator.emulation.mgba.MgbaCore
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicIntegerArray
+import java.util.concurrent.atomic.AtomicReferenceArray
+import java.util.concurrent.locks.LockSupport
+
+internal enum class Event { STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
+internal enum class Command { SAVE, RESTORE }
+
+internal class Playback(
+    private val context: Context,
+    val game: Cartridge,
+    val peer: Cartridge?,
+    private val notify: (Event) -> Unit,
+) {
+    companion object {
+        // JNI cores have process-wide state. A subsequent launch waits for the previous release.
+        private val worker = Executors.newSingleThreadExecutor()
+        private const val RATE = 32768
+    }
+
+    val ds = game.type == "nds"
+    val width = if (ds) 256 else if (game.linkable) 160 else 240
+    val height = if (ds) 192 else if (game.linkable) 144 else 160
+    val displays = AtomicReferenceArray<SurfaceHolder?>(2)
+    val pads = AtomicIntegerArray(2)
+    @Volatile var stylus = -1
+    @Volatile var paused = false
+    @Volatile var background = false
+    @Volatile var volume = 0.8f
+    @Volatile var fps = 0
+    @Volatile var command: Command? = null
+    @Volatile private var closed = false
+
+    private val main = Handler(Looper.getMainLooper())
+    private fun signal(event: Event) { main.post { if (!closed) notify(event) } }
+    private var gb: GambatteCore? = null
+    private var gba: MgbaCore? = null
+    private var nds: MelondsCore? = null
+    private val ram = File(context.noBackupFilesDir, game.id + ".sav")
+    private val ram2 = peer?.let { File(context.noBackupFilesDir, it.id + if (it.id == game.id) "-2.sav" else ".sav") }
+    private val state = File(context.noBackupFilesDir, game.id + ".state")
+    private val paint = Paint().apply { isFilterBitmap = false }
+    private val rect = Rect()
+
+    private fun open() {
+        val assets = context.assets
+        when {
+            game.linkable -> {
+                val core = GambatteCore(context)
+                gb = core
+                check(core.nativeInitialize(assets))
+                check(core.nativeLoadGameFromBytes(game.file.readBytes(), game.file.name))
+                if (peer != null) {
+                    check(peer.linkable && core.nativeLink(peer.file.readBytes()))
+                    read(requireNotNull(ram2))?.let { check(core.nativePeerLoad(it)) }
+                }
+                read(ram)?.let { check(core.nativeLoadRam(it)) }
+                core.nativeStart()
+            }
+            ds -> {
+                val core = MelondsCore(context)
+                nds = core
+                check(core.nativeInitialize(assets, "", ""))
+                check(core.nativeLoadGame(game.file.absolutePath))
+                read(ram)?.let { check(core.nativeLoadRam(it)) }
+                core.nativeStart()
+            }
+            else -> {
+                val core = MgbaCore(context)
+                gba = core
+                check(core.nativeInitialize(assets))
+                check(core.nativeLoadGameFromBytes(game.file.readBytes(), game.file.name, 0))
+                read(ram)?.let { check(core.nativeLoadRam(it)) }
+                core.nativeStart()
+            }
+        }
+        signal(Event.STARTED)
+    }
+
+    private fun read(file: File): ByteArray? = try {
+        AtomicFile(file).readFully()
+    } catch (_: java.io.FileNotFoundException) { null }
+
+    private fun write(file: File, bytes: ByteArray?) {
+        if (bytes == null || bytes.isEmpty()) return
+        val target = AtomicFile(file)
+        val out = target.startWrite()
+        try {
+            out.write(bytes)
+            target.finishWrite(out)
+        } catch (e: IOException) {
+            target.failWrite(out)
+            throw e
+        }
+    }
+
+    private fun flushRam() {
+        try {
+            write(ram, gb?.nativeSaveRam() ?: gba?.nativeSaveRam() ?: nds?.nativeSaveRam())
+            if (ram2 != null) write(ram2, gb?.nativePeerSave())
+        } catch (_: IOException) { signal(Event.SAVE_ERROR) }
+    }
+
+    private fun processCommand() {
+        val next = command ?: return
+        command = null
+        try {
+            when (next) {
+                Command.SAVE -> {
+                    val bytes = gb?.nativeSaveState(0) ?: gba?.nativeSaveState(0)
+                    if (bytes == null || bytes.isEmpty()) signal(Event.SAVE_ERROR)
+                    else { write(state, bytes); signal(Event.SAVED) }
+                }
+                Command.RESTORE -> {
+                    val bytes = read(state)
+                    val ok = bytes != null && (gb?.nativeLoadState(0, bytes) ?: gba?.nativeLoadState(0, bytes)) == true
+                    signal(if (ok) Event.RESTORED else Event.NO_STATE)
+                }
+            }
+        } catch (_: IOException) { signal(Event.SAVE_ERROR) }
+    }
+
+    private fun audioTrack(): AudioTrack? {
+        return try {
+            val size = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+            check(size > 0)
+            AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+                .setBufferSizeInBytes(maxOf(size, 8192)).build()
+        } catch (_: RuntimeException) { signal(Event.AUDIO_ERROR); null }
+    }
+
+    private fun draw(index: Int, bitmap: Bitmap) {
+        val holder = displays.get(index) ?: return
+        if (!holder.surface.isValid) return
+        val canvas = holder.lockCanvas() ?: return
+        try {
+            canvas.drawColor(Color.BLACK)
+            val scale = minOf(canvas.width.toFloat() / width, canvas.height.toFloat() / height)
+            val x = (canvas.width - (width * scale).toInt()) / 2
+            val y = (canvas.height - (height * scale).toInt()) / 2
+            rect.set(x, y, canvas.width - x, canvas.height - y)
+            canvas.drawBitmap(bitmap, null, rect, paint)
+        } finally { holder.unlockCanvasAndPost(canvas) }
+    }
+
+    private fun play() {
+        val format = if (game.linkable) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
+        val first = Bitmap.createBitmap(width, height, format)
+        val other = if (peer != null || ds) Bitmap.createBitmap(width, height, format) else null
+        val pixels = ByteBuffer.allocateDirect(width * height * 4)
+        val lower = if (ds) ByteBuffer.allocateDirect(width * height * 4) else pixels
+        val sound = ByteBuffer.allocateDirect(4096).order(ByteOrder.nativeOrder())
+        var track = audioTrack()
+        var lastVolume = -1f
+        var waiting = false
+        var frames = 0
+        var last = System.nanoTime()
+        var deadline = last
+        var savedAt = last
+        try {
+            while (!closed) {
+                processCommand()
+                if (paused || background || displays.get(0) == null) {
+                    if (!waiting) {
+                        track?.pause()
+                        track?.flush()
+                        flushRam()
+                        waiting = true
+                    }
+                    LockSupport.parkNanos(20_000_000L)
+                    deadline = System.nanoTime()
+                    continue
+                }
+                if (waiting || lastVolume < 0f) track?.play()
+                waiting = false
+                if (lastVolume != volume) { lastVolume = volume; track?.setVolume(lastVolume) }
+
+                pixels.clear()
+                lower.clear()
+                sound.clear()
+                val keys = pads.get(0)
+                val count = gb?.nativeStep(pixels, sound, keys, pads.get(1))
+                    ?: gba?.nativeStep(pixels, sound, keys)
+                    ?: requireNotNull(nds).run {
+                        val pen = stylus
+                        nativeSetInput(0, keys, pen and 255, pen shr 8, if (pen < 0) 0 else 255)
+                        nativeGetFrames(pixels, lower, width, height)
+                        nativeAudio(sound)
+                    }
+                check(count in 0..1024)
+                first.copyPixelsFromBuffer(pixels)
+                draw(0, first)
+                if (other != null) {
+                    other.copyPixelsFromBuffer(lower)
+                    draw(1, other)
+                }
+                if (count > 0 && track != null) {
+                    val written = track.write(sound, count * 4, AudioTrack.WRITE_BLOCKING)
+                    if (written < 0) { track.release(); track = null; signal(Event.AUDIO_ERROR) }
+                }
+                val now = System.nanoTime()
+                frames++
+                if (now - last >= 1_000_000_000L) {
+                    fps = (frames * 1_000_000_000L / (now - last)).toInt()
+                    frames = 0
+                    last = now
+                }
+                if (now - savedAt >= 15_000_000_000L) { flushRam(); savedAt = now }
+                deadline = maxOf(now - 16_000_000L, deadline + if (ds) 16_715_000L else 16_742_706L)
+                LockSupport.parkNanos(deadline - System.nanoTime())
+            }
+        } finally {
+            track?.release()
+            flushRam()
+        }
+    }
+
+    fun launch() = worker.execute {
+        if (closed) return@execute
+        try {
+            open()
+            play()
+        } catch (_: Exception) {
+            signal(Event.ERROR)
+        } catch (_: LinkageError) {
+            signal(Event.ERROR)
+        } finally {
+            gb?.nativeRelease()
+            gba?.nativeRelease()
+            nds?.nativeRelease()
+        }
+    }
+
+    fun clearInput() { pads.set(0, 0); pads.set(1, 0); stylus = -1 }
+    fun close() { closed = true; clearInput() }
+}
