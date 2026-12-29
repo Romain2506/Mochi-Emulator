@@ -222,6 +222,39 @@ public:
 
     // Each endpoint represents the serial port of one cartridge. Both CPUs
     // advance in small alternating slices on the same emulation thread.
+    struct Remote : gambatte::SerialIO {
+        JNIEnv* env = nullptr;
+        jobject stream = nullptr;
+        jmethodID sendWord = nullptr, pollWord = nullptr;
+        bool check(unsigned char out, unsigned char& in, bool& fast) override {
+            if (!stream) return false;
+            jint result = env->CallIntMethod(stream, pollWord, static_cast<jint>(out));
+            if (env->ExceptionCheck() || result < 0) return false;
+            in = result & 255;
+            fast = (result & 256) != 0;
+            return true;
+        }
+        unsigned char send(unsigned char out, bool fast) override {
+            if (!stream) return 255;
+            jint result = env->CallIntMethod(stream, sendWord, static_cast<jint>(out | (fast ? 256 : 0)));
+            return env->ExceptionCheck() ? 255 : result & 255;
+        }
+    } remote;
+
+    bool attach(JNIEnv* env, jobject stream) {
+        if (!isGameLoaded() || second || !stream) return false;
+        if (!remote.sendWord) {
+            auto type = env->GetObjectClass(stream);
+            remote.sendWord = env->GetMethodID(type, "exchange", "(I)I");
+            remote.pollWord = env->GetMethodID(type, "answer", "(I)I");
+            if (!remote.sendWord || !remote.pollWord) return false;
+            gb_->setSerialIO(&remote);
+        }
+        remote.env = env;
+        remote.stream = stream;
+        return true;
+    }
+
     struct Port : gambatte::SerialIO {
         Port* peer = nullptr;
         bool ready = false, pending = false, fast = false;
@@ -688,6 +721,18 @@ Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativeRelease(
     GambatteCore* core = getCore();
     core->cleanup();
     releaseCore();
+}
+
+JNIEXPORT jint JNICALL
+Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativeCableStep(
+    JNIEnv* env, jobject thiz, jobject screen, jobject audio, jint keys, jobject cable) {
+    auto* core = getCore();
+    if (!core->attach(env, cable)) return -1;
+    auto frames = Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativeStep(
+        env, thiz, screen, audio, keys, 0);
+    core->remote.stream = nullptr;
+    core->remote.env = nullptr;
+    return frames;
 }
 
 } // extern "C"

@@ -74,6 +74,7 @@ class GambatteCore(
     external fun nativePeerSave(): ByteArray?
     external fun nativePeerLoad(bytes: ByteArray): Boolean
     external fun nativeLink(rom: ByteArray): Boolean
+    external fun nativeCableStep(screen: ByteBuffer, audio: ByteBuffer, keys: Int, cable: Any): Int
     external fun nativeStep(screen: ByteBuffer, audio: ByteBuffer, keys: Int, keys2: Int): Int
     external fun nativeGetFrame(buffer: ByteBuffer, width: Int, height: Int): Unit
     external fun nativeSetCheats(codes: Array<String>, descriptions: Array<String>, enabled: BooleanArray): Unit

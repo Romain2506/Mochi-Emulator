@@ -1,7 +1,7 @@
 # Verify the short JNI names used by the three non-overloaded Kotlin bridges.
 $ErrorActionPreference = 'Stop'
 $types = @{
-    Unit='void'; Boolean='jboolean'; Int='jint'; Float='jfloat'; String='jstring'
+    Any='jobject'; Unit='void'; Boolean='jboolean'; Int='jint'; Float='jfloat'; String='jstring'
     ByteArray='jbyteArray'; BooleanArray='jbooleanArray'; IntArray='jintArray'
     'Array<String>'='jobjectArray'; ByteBuffer='jobject'; 'android.content.res.AssetManager'='jobject'
 }

@@ -50,6 +50,9 @@ enum GBAButtons {
     BTN_L = 0x0200,
 };
 
+extern "C" bool beginCableFrame(mCore*, JNIEnv*, jobject, bool);
+extern "C" void endCableFrame();
+
 // Wrapper class
 class MgbaCore {
 public:
@@ -97,6 +100,8 @@ public:
         for (int i = 0; i < 2; i++)
             blip_set_rates(core_->getAudioChannel(core_, i), core_->frequency(core_), 32768);
     }
+
+    mCore* instance() { return core_; }
 
     int step(uint32_t* video, int16_t* pcm, int keys) {
         if (!core_ || !running_) return -1;
@@ -633,3 +638,12 @@ Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeRelease(
 }
 
 } // extern "C"
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeCableStep(
+    JNIEnv* env, jobject thiz, jobject screen, jobject audio, jint keys, jobject cable, jboolean host) {
+    if (!beginCableFrame(getCore()->instance(), env, cable, host)) return -1;
+    auto frames = Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeStep(env, thiz, screen, audio, keys);
+    endCableFrame();
+    return frames;
+}

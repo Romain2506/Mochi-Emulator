@@ -279,7 +279,7 @@ if(png-lib)
 endif()
 
 # JNI wrapper library
-add_library(mgba_jni SHARED
+add_library(mgba_jni SHARED jni/Cable.c
     ${CMAKE_CURRENT_SOURCE_DIR}/jni/mgba_jni.cpp
 )
 
