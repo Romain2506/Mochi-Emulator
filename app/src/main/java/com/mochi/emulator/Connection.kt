@@ -68,6 +68,7 @@ internal class Connection : Closeable {
             output.writeInt(magic)
             output.flush()
         }
+        if (socket is SSLSocket) socket.soTimeout = 0
         return Cable(host, input, output, socket)
     }
 
@@ -144,8 +145,6 @@ internal class Connection : Closeable {
         secure.useClientMode = !host
         secure.enabledProtocols = secure.supportedProtocols.filter { it == "TLSv1.2" || it == "TLSv1.3" }.toTypedArray()
         secure.startHandshake()
-        val cable = handshake(host, gba, DataInputStream(secure.inputStream), DataOutputStream(secure.outputStream), secure, key)
-        secure.soTimeout = 0
-        return cable
+        return handshake(host, gba, DataInputStream(secure.inputStream), DataOutputStream(secure.outputStream), secure, key)
     }
 }

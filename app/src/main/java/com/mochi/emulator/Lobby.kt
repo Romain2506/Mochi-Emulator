@@ -30,6 +30,7 @@ internal fun Lobby(t: Labels, game: Cartridge, dismiss: () -> Unit, play: (Cable
     var devices by remember { mutableStateOf(emptyList<Pair<BluetoothDevice, String>>()) }
     var address by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
+    var localAddresses by remember { mutableStateOf("") }
     var invite by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<Connection?>(null) }
     var error by remember { mutableStateOf(false) }
@@ -69,7 +70,16 @@ internal fun Lobby(t: Labels, game: Cartridge, dismiss: () -> Unit, play: (Cable
                             throw SecurityException()
                         attempt.bluetooth(requireNotNull(adapter), requireNotNull(selected), host, gba)
                     } else attempt.direct(gba, address.trim(), if (host) null else code.trim()) { value ->
-                        scope.launch { if (pending === attempt) invite = value }
+                        val addresses = runCatching {
+                            java.net.NetworkInterface.getNetworkInterfaces().toList()
+                                .flatMap { it.inetAddresses.toList() }
+                                .filterIsInstance<java.net.Inet4Address>()
+                                .filterNot { it.isLoopbackAddress || it.isLinkLocalAddress }
+                                .mapNotNull { it.hostAddress }.joinToString(" · ")
+                        }.getOrDefault("")
+                        scope.launch {
+                            if (pending === attempt) { invite = value; localAddresses = addresses }
+                        }
                     }
                 }
                 if (pending === attempt) {
@@ -98,6 +108,7 @@ internal fun Lobby(t: Labels, game: Cartridge, dismiss: () -> Unit, play: (Cable
                     if (invite.isNotEmpty()) {
                         Text(t("Envoie ton adresse et ce code en privé. Appui long pour copier.",
                             "Share your address and this code privately. Hold to copy."))
+                        if (localAddresses.isNotBlank()) SelectionContainer { Text(localAddresses) }
                         SelectionContainer { Text(invite) }
                     }
                 } else {

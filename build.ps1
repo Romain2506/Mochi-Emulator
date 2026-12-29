@@ -90,8 +90,11 @@ try {
         $capacity | Format-Table | Out-Host
         $homeDir=$env:GRADLE_USER_HOME ?? "$HOME/.gradle"
         $gradle=Get-ChildItem "$homeDir/wrapper/dists/gradle-8.10.2-all/*/gradle-8.10.2/bin/gradle.bat" -ErrorAction SilentlyContinue | Select-Object -First 1
-        if(!$capacity.Local -or !$gradle){
+        $netRoot = 'emulation/melonds/src/main/cpp/net'
+        $netReady = (Test-Path "$netRoot/libslirp/src/libslirp.h") -and (Test-Path "$netRoot/shim/src/net/libslirp/glib/glib.c")
+        if(!$capacity.Local -or !$gradle -or !$netReady){
             if($Mode -eq 'Auto' -and !$i){Start-RemoteBuild;return}
+            if(!$netReady){throw 'Sources réseau DS absentes. Aucune installation automatique. Utiliser GitHub.'}
             throw 'Ressources insuffisantes ou Gradle absent du cache'
         }
         $logPath=Join-Path $PSScriptRoot ".gradle/local-$(Get-Date -Format yyyyMMdd-HHmmss).log"
