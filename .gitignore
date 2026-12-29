@@ -73,3 +73,6 @@ reports/
 *.tmp
 *.temp
 emulation/melonds/src/main/cpp/net/
+*.p12
+*.pfx
+*.dpapi

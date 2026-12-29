@@ -21,6 +21,8 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      android_ok: ${{ steps.build.outcome == 'success' && steps.device.outcome == 'success' }}
     permissions:
       contents: read
       security-events: write
@@ -54,6 +56,7 @@ jobs:
           build-mode: manual
           queries: +security-and-quality
       - name: Compile and test
+        id: build
         shell: bash
         env:
           RELEASE: ${{ inputs.build_type == 'release' || github.event_name != 'workflow_dispatch' }}
@@ -85,6 +88,7 @@ jobs:
         if: ${{ !cancelled() && hashFiles('app/build/outputs/apk/debug/app-debug.apk') != '' }}
         run: sudo setfacl -m "u:$USER:rw" /dev/kvm
       - name: Start Mochi in portrait and landscape
+        id: device
         if: ${{ !cancelled() && hashFiles('app/build/outputs/apk/debug/app-debug.apk') != '' }}
         timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
@@ -117,4 +121,70 @@ jobs:
           path: |
             dependencies.log
             **/build/reports/dependency-check*
+          retention-days: 14
+
+  sign:
+    name: Stable Android signature
+    needs: verify
+    # Keep test updates available after successful Android tests even if an audit blocks release.
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request' &&
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/build/android-local-ci') &&
+          needs.verify.outputs.android_ok == 'true' }}
+    strategy:
+      matrix:
+        channel: ${{ fromJSON((needs.verify.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.build_type == 'release')) && '["debug","release"]' || '["debug"]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: ${{ matrix.channel == 'release' && 'mochi-release' || 'mochi-signing' }}
+    permissions:
+      actions: read
+    steps:
+      # No source checkout, repository code or Gradle in the signing job.
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: mochi-packages
+          path: packages
+      - name: Sign and compare to the expected public fingerprint
+        shell: bash
+        env:
+          CHANNEL: ${{ matrix.channel }}
+          STORE: ${{ secrets.MOCHI_STORE_BASE64 }}
+          PASSWORD: ${{ secrets.MOCHI_STORE_PASSWORD }}
+          EXPECTED: ${{ vars.MOCHI_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${STORE:?Missing signing key}" "${PASSWORD:?Missing store password}" "${EXPECTED:?Missing certificate fingerprint}"
+          key="$RUNNER_TEMP/mochi.p12"
+          printf '%s' "$STORE" | base64 --decode > "$key"
+          unset STORE
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$signer"
+          mkdir signed
+          src=packages/app/build/outputs
+          apk="$src/apk/debug/app-debug.apk"
+          expected_id=com.mochi.emulator.debug
+          if [[ "$CHANNEL" == release ]]; then
+            apk="$src/apk/release/app-release-unsigned.apk"
+            expected_id=com.mochi.emulator
+          fi
+          out="signed/Mochi-$CHANNEL.apk"
+          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias mochi --ks-pass env:PASSWORD --out "$out" "$apk"
+          "$signer" verify --print-certs "$out" > signed/certificate.txt
+          actual=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' signed/certificate.txt)
+          test "$actual" = "$EXPECTED"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$out" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='$expected_id' versionCode='$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/badging"
+          if [[ "$CHANNEL" == release ]]; then
+            jarsigner -keystore "$key" -storetype PKCS12 -storepass:env PASSWORD -signedjar signed/Mochi-release.aab "$src/bundle/release/app-release.aab" mochi
+            jarsigner -verify -keystore "$key" -storepass:env PASSWORD signed/Mochi-release.aab mochi
+          fi
+          unset PASSWORD
+          sha256sum "$out" > signed/checksum.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: mochi-${{ matrix.channel }}-updates
+          path: signed/
+          if-no-files-found: error
           retention-days: 14

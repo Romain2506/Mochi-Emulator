@@ -33,7 +33,7 @@ Le relais exige un arbre propre et un HEAD identique à la branche distante. Il 
 
 Le workflow android.yml s’exécute sur les PR vers main et develop et les push sur ces deux branches. Une branche de travail n’entraîne aucun build automatique avant la PR. GitHub sérialise les runs du dépôt dans le groupe mochi-android. Le workflow dupliqué sur une autre branche avant fusion peut encore utiliser son ancienne configuration.
 
-Le build lance assembleDebug, test et lint dans une seule invocation Gradle. Les builds automatiques ajoutent assembleRelease et bundleRelease. CodeQL analyse Java/Kotlin et C/C++. OWASP dependencyCheckAggregate doit récupérer ses données et bloque à partir de CVSS 7. Les indisponibilités de la NVD peuvent faire échouer le contrôle. Aucun secret de signature n’est fourni au runner. Le debug utilise la clé de développement générée par Android. Les APK de runs distincts peuvent avoir des signatures différentes.
+Le build lance assembleDebug, test et lint dans une seule invocation Gradle. Les builds automatiques ajoutent assembleRelease et bundleRelease. CodeQL analyse Java/Kotlin et C/C++. OWASP dependencyCheckAggregate doit récupérer ses données et bloque à partir de CVSS 7. Les indisponibilités de la NVD peuvent faire échouer le contrôle. Aucun secret de signature ne passe par Gradle. Seul un job isolé après les tests Android peut signer une mise à jour.
 
 ## Diagnostic et livraison
 
@@ -63,7 +63,7 @@ gh run download 123456 -n mochi-reports -D output/123456/reports
 
 ## Jouer sur Android
 
-Dans l’archive mochi-packages, choisir le fichier app-debug.apk de la variante debug. Le fichier androidTest est réservé au banc de test. Chaque environnement CI peut utiliser une signature de développement différente. Conserver les sauvegardes avant tout changement d’installation. Désinstaller efface les copies locales et les sauvegardes.
+Pour les mises à jour de test, prendre **Mochi-debug.apk** dans **mochi-debug-updates**. Les fichiers de mochi-packages servent au diagnostic et peuvent avoir une autre signature. Désinstaller efface les sauvegardes et les copies locales.
 
 1. Appuyer sur **Importer des ROM** et sélectionner un ou plusieurs documents de confiance que tu as le droit d’utiliser. Formats acceptés GB et GBC (8 Mio), GBA (32 Mio), NDS (512 Mio, expérimental). Une archive ZIP doit contenir le jeu en premier fichier. Les en-têtes sont vérifiés. Certains homebrews sans somme de contrôle valide sont refusés. Laisser au moins 64 Mio libres après la copie.
 2. Appuyer sur une carte pour jouer. La loupe filtre les titres et les extensions. Le cœur marque les favoris. La roue dentée permet de choisir français ou anglais, volume, vibrations, compteur FPS et thème. La langue des jeux dépend de leur contenu.
@@ -82,3 +82,18 @@ Le script download_cores.sh prépare uniquement de nouveaux dossiers aux révisi
 - **DS** — dans **Paramètres**, activer **Nintendo DS · Wiimmfi (Kaeru WFC)** avant de démarrer un jeu DS compatible avec Nintendo Wi-Fi Connection. Le point d’accès virtuel melonDS propose le DNS Kaeru WFC par DHCP. La configuration reste dans le dossier privé. Le réseau est désactivé par défaut pour les jeux DS. Activer cette option permet à la ROM de contacter des services Internet tiers, qui peuvent recevoir ton adresse IP et des identifiants de jeu. Consulter [Kaeru WFC](https://kaeru.world/projects/wfc) pour les informations de connexion. Les fonctions de communication DS de proximité et le mode DSi ne sont pas inclus.
 
 Ces modes sont expérimentaux. La CI teste un échange TLS en boucle locale et des programmes de diagnostic. Elle ne peut pas valider une partie entre deux téléphones distants, un appairage Bluetooth ou une partie sur Wiimmfi. Les sources réseau natives ajoutées pour la DS sont téléchargées sur le runner GitHub par download_cores.sh. Le mode Auto bascule sur GitHub si ces sources manquent en local.
+
+## Signature stable et mises à jour
+
+Rester sur le même canal et installer le nouvel APK par-dessus le précédent. Android exige le même identifiant et la même signature. Le numéro interne reprend GITHUB_RUN_NUMBER, croissant pour android.yml. Conserver ce workflow et ne jamais remettre le compteur à zéro lors de sa migration.
+
+| Canal | Identifiant Android | Artefact | Environnement GitHub |
+| --- | --- | --- | --- |
+| Test | com.mochi.emulator.debug | mochi-debug-updates | mochi-signing |
+| Publication | com.mochi.emulator | mochi-release-updates | mochi-release |
+
+La signature de test exige la compilation, les tests Android et la vérification des moteurs. Un échec OWASP reste visible et bloque la publication. La signature de publication exige une vérification CI réussie sur main et une demande de build release ou un push sur main. Les pull requests ne signent aucun paquet. Les jobs de signature n’exécutent ni les scripts du dépôt ni Gradle. Chaque artefact signé contient le certificat public décrit dans certificate.txt. Vérifier l’empreinte avec apksigner verify --print-certs et la variable MOCHI_CERT_SHA256 de l’environnement GitHub avant distribution.
+
+Les deux environnements détiennent chacun MOCHI_STORE_BASE64 et MOCHI_STORE_PASSWORD sous forme de secrets. Ne jamais les imprimer ni les placer dans le dépôt. La sauvegarde Windows figure dans le dossier .android/mochi du profil utilisateur, en dehors du dépôt. Les fichiers .p12 et .dpapi vont par paire. La protection DPAPI dépend du compte Windows actuel. Avant une réinstallation de Windows, prévoir une sauvegarde indépendante dans un coffre sécurisé. GitHub ne permet pas de relire la valeur des secrets. Ne pas régénérer les clés pour installer une mise à jour.
+
+Un ancien APK signé avec une clé temporaire différente ne peut pas être remplacé directement par un APK du même canal. En cas de refus Android, conserver l’installation existante tant que les données utiles ne sont pas sauvegardées.
