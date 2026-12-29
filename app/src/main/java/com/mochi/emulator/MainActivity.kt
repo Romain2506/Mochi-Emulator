@@ -50,6 +50,7 @@ private fun Mochi(library: RomLibrary) {
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     var volume by remember { mutableFloatStateOf(prefs.getFloat("volume", .7f)) }
     var haptics by remember { mutableStateOf(prefs.getBoolean("vibrate", true)) }
+    var wfc by remember { mutableStateOf(prefs.getBoolean("wfc", false)) }
     var stats by remember { mutableStateOf(prefs.getBoolean("fps", false)) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var games by remember { mutableStateOf(emptyList<Cartridge>()) }
@@ -112,7 +113,8 @@ private fun Mochi(library: RomLibrary) {
                     }
                     settings -> {
                         BackHandler { settings = false }
-                        SettingsPage(t, volume, dark, haptics, stats,
+                        SettingsPage(t, volume, dark, haptics, stats, wfc,
+                            onWifi = { wfc = it; prefs.edit().putBoolean("wfc", it).apply() },
                             onBack = { settings = false },
                             onLanguage = { french = it; prefs.edit().putBoolean("fr", it).apply() },
                             onVolume = { volume = it; prefs.edit().putFloat("volume", it).apply() },

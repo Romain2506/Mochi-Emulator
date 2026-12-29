@@ -21,6 +21,8 @@
 
 namespace Platform {
 std::vector<u8> cartridgeSave;
+extern std::string wifiDirectory;
+extern uint32_t wifiIdentity;
 
 void Init(int argc, char** argv) {
     (void)argc; (void)argv;
@@ -59,7 +61,13 @@ std::string GetConfigString(ConfigEntry entry) {
 }
 
 bool GetConfigArray(ConfigEntry entry, void* data) {
-    (void)entry; (void)data;
+    if (entry == Firm_MAC && data && wifiIdentity) {
+        auto mac = static_cast<u8*>(data);
+        mac[3] = wifiIdentity >> 16;
+        mac[4] = wifiIdentity >> 8;
+        mac[5] = wifiIdentity;
+        return true;
+    }
     return false;
 }
 
@@ -70,7 +78,8 @@ FILE* OpenFile(std::string path, std::string mode, bool mustexist) {
 }
 
 FILE* OpenLocalFile(std::string path, std::string mode) {
-    LOGW("Platform::OpenLocalFile called: %s, mode: %s", path.c_str(), mode.c_str());
+    if (path != "wfcsettings.bin" || wifiDirectory.empty()) return nullptr;
+    path = wifiDirectory + "/" + path;
     return fopen(path.c_str(), mode.c_str());
 }
 
@@ -191,10 +200,10 @@ int MP_RecvHostPacket(u8* data, u64* timestamp) { (void)data; (void)timestamp; r
 u16 MP_RecvReplies(u8* data, u64 timestamp, u16 aidmask) { (void)data; (void)timestamp; (void)aidmask; return 0; }
 
 // LAN stubs
-bool LAN_Init() { return false; }
-void LAN_DeInit() {}
-int LAN_SendPacket(u8* data, int len) { (void)data; (void)len; return 0; }
-int LAN_RecvPacket(u8* data) { (void)data; return 0; }
+
+
+
+
 
 // Camera stubs
 void Camera_Start(int num) { (void)num; }

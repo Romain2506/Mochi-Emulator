@@ -829,3 +829,19 @@ Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeRelease(
 }
 
 } // extern "C"
+namespace Platform {
+    extern std::string wifiDirectory;
+    extern uint32_t wifiIdentity;
+    void enableWifi(bool online);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeWifi(
+    JNIEnv* env, jobject thiz, jboolean online, jstring folder, jint identity) {
+    Platform::enableWifi(online);
+    const char* path = env->GetStringUTFChars(folder, nullptr);
+    if (!path) return;
+    Platform::wifiDirectory = path;
+    env->ReleaseStringUTFChars(folder, path);
+    Platform::wifiIdentity = identity;
+}

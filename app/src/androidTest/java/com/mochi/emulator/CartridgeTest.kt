@@ -82,6 +82,16 @@ class CartridgeTest {
         } finally { core.nativeRelease() }
     }
 
+    @Test fun dsWifiLifecycle() {
+        val ds = com.mochi.emulator.emulation.melonds.MelondsCore(context)
+        for (online in listOf(false, true)) {
+            ds.nativeWifi(online, context.noBackupFilesDir.path, 4567)
+            try {
+                assertTrue(ds.nativeInitialize(context.assets, "", ""))
+            } finally { ds.nativeRelease() }
+        }
+    }
+
     @Test fun advanceFrames() {
         val gba = MgbaCore(context)
         val rom = ByteArray(32768)

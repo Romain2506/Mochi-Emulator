@@ -81,6 +81,13 @@ internal class Playback(
             ds -> {
                 val core = MelondsCore(context)
                 nds = core
+                val prefs = RomLibrary(context).prefs
+                var identity = prefs.getInt("wifiId", 0)
+                if (identity == 0) {
+                    identity = java.security.SecureRandom().nextInt(0xffffff) + 1
+                    prefs.edit().putInt("wifiId", identity).apply()
+                }
+                core.nativeWifi(prefs.getBoolean("wfc", false), context.noBackupFilesDir.path, identity)
                 check(core.nativeInitialize(assets, "", ""))
                 check(core.nativeLoadGame(game.file.absolutePath))
                 read(ram)?.let { check(core.nativeLoadRam(it)) }

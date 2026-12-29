@@ -72,3 +72,4 @@ reports/
 # Temporary files
 *.tmp
 *.temp
+emulation/melonds/src/main/cpp/net/

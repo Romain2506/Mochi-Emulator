@@ -267,38 +267,7 @@ void* GetFuncForAddr(ARM* cpu, u32 addr, bool store, int size) {
 }
 } // namespace ARMJIT_Memory
 
-// Wifi namespace stubs (Wifi.cpp excluded from build but referenced by NDS.cpp)
-namespace Wifi {
-extern u16 W_CNT = 0;
-extern u16 W_TXCMD = 0;
-extern u16 W_RXCMD = 0;
-extern u16 W_STATUS = 0;
 
-bool Init() { LOGW("Wifi::Init stub"); return false; }
-void DeInit() { LOGW("Wifi::DeInit stub"); }
-void Reset() { LOGW("Wifi::Reset stub"); }
-void DoSavestate(Savestate* file) { (void)file; LOGW("Wifi::DoSavestate stub"); }
-void USTimer(u32 param) { (void)param; LOGW("Wifi::USTimer stub"); }
-void MSTimer(u32 param) { (void)param; LOGW("Wifi::MSTimer stub"); }
-u16 Read(u32 addr) { (void)addr; LOGW("Wifi::Read stub"); return 0; }
-void Write(u32 addr, u16 val) { (void)addr; (void)val; LOGW("Wifi::Write stub"); }
-void SetPowerCnt(u32 val) { (void)val; LOGW("Wifi::SetPowerCnt stub"); }
-void SetChannel(u8 channel) { (void)channel; LOGW("Wifi::SetChannel stub"); }
-void SetRate(u8 rate) { (void)rate; LOGW("Wifi::SetRate stub"); }
-void SetPreamble(bool shortPreamble) { (void)shortPreamble; LOGW("Wifi::SetPreamble stub"); }
-void SetWEP(bool enabled) { (void)enabled; LOGW("Wifi::SetWEP stub"); }
-void SetWPA(bool enabled) { (void)enabled; LOGW("Wifi::SetWPA stub"); }
-void SetKey(u8* key, u32 keylen) { (void)key; (void)keylen; LOGW("Wifi::SetKey stub"); }
-void SetBSSID(u8* bssid) { (void)bssid; LOGW("Wifi::SetBSSID stub"); }
-void SetSSID(u8* ssid, u32 len) { (void)ssid; (void)len; LOGW("Wifi::SetSSID stub"); }
-void SendPacket(u8* data, u32 len) { (void)data; (void)len; LOGW("Wifi::SendPacket stub"); }
-void RecvPacket(u8* data, u32 len) { (void)data; (void)len; LOGW("Wifi::RecvPacket stub"); }
-bool IsAssociated() { LOGW("Wifi::IsAssociated stub"); return false; }
-void Associate() { LOGW("Wifi::Associate stub"); }
-void Disassociate() { LOGW("Wifi::Disassociate stub"); }
-void Scan() { LOGW("Wifi::Scan stub"); }
-void SetMode(u8 mode) { (void)mode; LOGW("Wifi::SetMode stub"); }
-} // namespace Wifi
 
 // DSi_BPTWL stubs (referenced by DSi.cpp)
 namespace DSi_BPTWL {

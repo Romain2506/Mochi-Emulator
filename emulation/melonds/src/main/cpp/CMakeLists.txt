@@ -183,9 +183,6 @@ list(FILTER MELONDS_ALL_SOURCES EXCLUDE REGEX "dolphin/.*")
 list(FILTER MELONDS_ALL_SOURCES EXCLUDE REGEX "x64.*")
 list(FILTER MELONDS_ALL_SOURCES EXCLUDE REGEX "x86.*")
 list(FILTER MELONDS_ALL_SOURCES EXCLUDE REGEX "JIT_x86.*")
-# Exclude platform networking code (LAN, MP - not available on Android)
-list(FILTER MELONDS_ALL_SOURCES EXCLUDE REGEX "Wifi\.(cpp|c|h)$")
-list(FILTER MELONDS_ALL_SOURCES EXCLUDE REGEX "WifiAP\.(cpp|c|h)$")
 list(FILTER MELONDS_ALL_SOURCES EXCLUDE REGEX "DSi_NWifi\.(cpp|c|h)$")
 # Exclude platform file I/O and threading code - match both root and subdirectories
 list(FILTER MELONDS_ALL_SOURCES EXCLUDE REGEX "Platform\.(cpp|c|h)$")
@@ -217,7 +214,9 @@ if(NOT MELONDS_ALL_SOURCES)
 endif()
 
 # Create static library
-add_library(melonds_static STATIC ${MELONDS_ALL_SOURCES})
+include(slirp.cmake)
+add_library(melonds_static STATIC ${MELONDS_ALL_SOURCES} jni/Wfc.cpp)
+target_link_libraries(melonds_static mochi_slirp)
 
 # Target properties
 set_target_properties(melonds_static PROPERTIES
