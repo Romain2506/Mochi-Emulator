@@ -25,7 +25,7 @@ check_home() {
         sleep 1
         adb shell uiautomator dump /sdcard/home.xml >/dev/null || continue
         adb exec-out cat /sdcard/home.xml > "smoke/$name.xml"
-        if grep -q "package=\"$pkg\"" "smoke/$name.xml" && grep -q 'Continue Playing' "smoke/$name.xml"; then
+        if grep -q "package=\"$pkg\"" "smoke/$name.xml" && grep -q 'Ta bibliothèque' "smoke/$name.xml"; then
             break
         fi
     done
@@ -35,7 +35,7 @@ check_home() {
 import struct, sys, xml.etree.ElementTree as ET
 name = sys.argv[1]
 root = ET.parse(f"smoke/{name}.xml")
-assert any(n.get("package") == "com.mochi.emulator.debug" and "Continue Playing" in n.get("text", "") for n in root.iter()), "Home screen missing"
+assert any(n.get("package") == "com.mochi.emulator.debug" and "Ta bibliothèque" in n.get("text", "") for n in root.iter()), "Home screen missing"
 with open(f"smoke/{name}.png", "rb") as f:
     width, height = struct.unpack(">II", f.read(24)[16:])
 assert (width > height if "landscape" in name else height > width), (name, width, height)
@@ -52,3 +52,6 @@ adb shell am start -W -S -n "$pkg/com.mochi.emulator.MainActivity"
 check_home landscape
 rotate 0
 check_home rotated-portrait
+adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke/instrumentation.txt
+grep -Eq 'OK \([1-9][0-9]* tests?\)' smoke/instrumentation.txt

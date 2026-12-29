@@ -1,0 +1,130 @@
+package com.mochi.emulator
+
+import android.content.Context
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.core.content.FileProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.mochi.emulator.emulation.gambatte.GambatteCore
+import com.mochi.emulator.emulation.mgba.MgbaCore
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+
+class CartridgeTest {
+    @get:Rule val ui = createEmptyComposeRule()
+    private val context get() = ApplicationProvider.getApplicationContext<Context>()
+    private val screen = ByteBuffer.allocateDirect(240 * 160 * 4)
+    private val audio = ByteBuffer.allocateDirect(4096)
+
+    // Original diagnostic program. Set a test tone and map button A to the background shade.
+    private fun cartridge(serial: Int = 0): ByteArray {
+        val rom = ByteArray(32768)
+        var pc = 0x100
+        fun emit(vararg bytes: Int) { bytes.forEach { rom[pc++] = it.toByte() } }
+        fun out(port: Int, value: Int) = emit(0x3e, value, 0xe0, port)
+        emit(0xc3, 0x50, 1)
+        rom[0x14d] = -25
+        pc = 0x150
+        emit(0xf3)
+        out(0x40, 0x91)
+        out(0x47, 0)
+        if (serial != 0) {
+            val master = serial == 1
+            out(1, if (master) 0x36 else 0x42)
+            if (master) emit(6, 255, 5, 0x20, 0xfd)
+            out(2, if (master) 0x81 else 0x80)
+            emit(0xf0, 2, 0xe6, 128, 0x20, 0xfa, 0xf0, 1, 0xfe, if (master) 0x42 else 0x36)
+            emit(0x20, 0xfe)
+            out(0x47, 255)
+            emit(0x18, 0xfe)
+        } else {
+            out(0x26, 128)
+            out(0x24, 0x77)
+            out(0x25, 0x11)
+            out(0x11, 128)
+            out(0x12, 0xf0)
+            out(0x13, 0)
+            out(0x14, 0x84)
+            out(0, 0x10)
+            emit(0xf0, 0, 0xe6, 1, 0x28, 3, 0xaf, 0x18, 2, 0x3e, 255, 0xe0, 0x47, 0x18, 0xf1)
+        }
+        return rom
+    }
+
+    @Test fun videoSoundButtonsAndCable() {
+        val core = GambatteCore(context)
+        fun advance(keys: Int): Short {
+            repeat(8) { assertTrue(core.nativeStep(screen, audio, keys, 0) > 0) }
+            return screen.getShort(23040)
+        }
+        var pressed: Short
+        try {
+            assertTrue(core.nativeInitialize(context.assets))
+            assertTrue(core.nativeLoadGameFromBytes(cartridge(), "Probe.gb"))
+            core.nativeStart()
+            val idle = advance(0)
+            assertTrue((0 until 450).any { audio.getShort(it * 4) != audio.getShort(0) })
+            pressed = advance(1)
+            assertNotEquals(idle, pressed)
+            assertEquals(idle, advance(0))
+        } finally { core.nativeRelease() }
+        try {
+            assertTrue(core.nativeInitialize(context.assets))
+            assertTrue(core.nativeLoadGameFromBytes(cartridge(1), "First.gb"))
+            assertTrue(core.nativeLink(cartridge(2)))
+            core.nativeStart()
+            assertEquals("master received reply", pressed, advance(0))
+            assertEquals("peer received reply", pressed, screen.getShort(46080 + 23040))
+        } finally { core.nativeRelease() }
+    }
+
+    @Test fun advanceFrames() {
+        val gba = MgbaCore(context)
+        val rom = ByteArray(32768)
+        rom[0] = 0x2e
+        rom[3] = 0xea.toByte()
+        rom[0xb2] = 0x96.toByte()
+        rom[0xbd] = (-0x19 - 0x96).toByte()
+        byteArrayOf(-2, -1, -1, -22).copyInto(rom, 0xc0)
+        try {
+            assertTrue(gba.nativeInitialize(context.assets))
+            assertTrue(gba.nativeLoadGameFromBytes(rom, "Probe.gba", 0))
+            gba.nativeStart()
+            repeat(6) { assertTrue(gba.nativeStep(screen, audio, 0) >= 0) }
+            assertTrue(gba.nativeStep(screen, audio, 0) > 0)
+        } finally { gba.nativeRelease() }
+    }
+
+    @Test fun libraryAndControls() {
+        val file = File(context.cacheDir, "captures/Probe.gb")
+        file.parentFile!!.mkdirs()
+        file.writeBytes(cartridge())
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        val library = RomLibrary(context)
+        repeat(2) { library.import(uri) }
+        assertEquals(1, library.list().count { it.title == "Probe" })
+        fun tap(name: String) = ui.onNodeWithContentDescription(name).performClick()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            tap("Paramètres")
+            ui.onNodeWithText("English").performClick()
+            ui.onNodeWithContentDescription("Back").assertExists()
+            ui.onNodeWithText("Français").performClick()
+            tap("Retour")
+            tap("Rechercher")
+            ui.onNode(hasSetTextAction()).performTextInput("absent")
+            ui.onNodeWithText("Probe").assertDoesNotExist()
+            ui.onNode(hasSetTextAction()).performTextReplacement("pro")
+            ui.onNodeWithText("Probe").performClick()
+            ui.waitUntil(15000) {
+                ui.onAllNodes(hasContentDescription("Pause") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            tap("Pause")
+            ui.onNodeWithText("Reprendre").performClick()
+            tap("Fermer")
+        }
+    }
+}

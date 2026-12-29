@@ -58,7 +58,7 @@ jobs:
         env:
           RELEASE: ${{ inputs.build_type == 'release' || github.event_name != 'workflow_dispatch' }}
         run: |
-          tasks=(:app:assembleDebug test lint)
+          tasks=(:app:assembleDebug :app:assembleDebugAndroidTest test lint)
           if [[ "$RELEASE" == true ]]; then tasks+=(:app:assembleRelease :app:bundleRelease); fi
           ./gradlew "${tasks[@]}" --continue --stacktrace --console=plain --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' |& tee gradle.log
       - name: Collect APK and bundle
