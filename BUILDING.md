@@ -60,3 +60,16 @@ gh run download 123456 -n mochi-reports -D output/123456/reports
 ## Corrections locales facultatives
 
 `./build.ps1 Local -Repairs 2` utilise Codex CLI déjà installé et authentifié sur une branche propre fix/ ou build/. Le journal et le code peuvent être traités par le service Codex. Réserver ce mode aux dépôts de confiance. La valeur par défaut est zéro et le maximum est trois. Seuls les échecs classés code lancent une tentative. Le script limite les chemins acceptés aux sources principales suivies, contrôle le diff et relance Gradle. Les modifications restent à examiner si la validation échoue. La détection de secrets est heuristique. Vérifier le commit avant tout push. GitHub Actions reste en lecture seule sur le code et ne corrige pas directement les PR. Les analyses de sécurité restent requises sur GitHub après un succès local.
+
+## Jouer sur Android
+
+Dans l’archive mochi-packages, choisir le fichier app-debug.apk de la variante debug. Le fichier androidTest est réservé au banc de test. Chaque environnement CI peut utiliser une signature de développement différente. Conserver les sauvegardes avant tout changement d’installation. Désinstaller efface les copies locales et les sauvegardes.
+
+1. Appuyer sur **Importer des ROM** et sélectionner un ou plusieurs documents de confiance que tu as le droit d’utiliser. Formats acceptés GB et GBC (8 Mio), GBA (32 Mio), NDS (512 Mio, expérimental). Une archive ZIP doit contenir le jeu en premier fichier. Les en-têtes sont vérifiés. Certains homebrews sans somme de contrôle valide sont refusés. Laisser au moins 64 Mio libres après la copie.
+2. Appuyer sur une carte pour jouer. La loupe filtre les titres et les extensions. Le cœur marque les favoris. La roue dentée permet de choisir français ou anglais, volume, vibrations, compteur FPS et thème. La langue des jeux dépend de leur contenu.
+3. En jeu, maintenir les touches à l’écran et les combiner avec plusieurs doigts. Les touches de la barre supérieure permettent de fermer, couper le son ou suspendre la partie. Les sauvegardes rapides sont disponibles en solo sur GB, GBC et GBA. Utiliser aussi les sauvegardes du jeu. La mémoire de la cartouche est recopiée périodiquement et à la fermeture normale.
+4. Pour deux joueurs sur le même appareil, toucher l’icône des deux personnes, choisir deux cartouches GB ou GBC compatibles puis sélectionner le mode câble dans les jeux. Il est possible de sélectionner le même jeu deux fois. La deuxième copie a alors une sauvegarde séparée. Seule la première console émet le son. Aucun serveur ni mode en ligne.
+
+La CI exécute les tests unitaires des en-têtes et construit aussi avec :app:assembleDebugAndroidTest. Sur son appareil virtuel jetable, elle lance le script .github/check-startup.sh et garde les captures, le journal des crashs et instrumentation.txt dans mochi-startup. Les programmes de diagnostic sont générés en mémoire par CartridgeTest. Ils ne sont pas inclus dans le jeu de fichiers de l’application. Les résultats ne garantissent pas la compatibilité avec tous les jeux, notamment DS, ni la qualité sonore sur un téléphone donné.
+
+Le script download_cores.sh prépare uniquement de nouveaux dossiers aux révisions fixées. Il refuse de remplacer une ancienne copie sans métadonnées Git. Ne pas le lancer pour compiler hors ligne avec des sources déjà présentes.
