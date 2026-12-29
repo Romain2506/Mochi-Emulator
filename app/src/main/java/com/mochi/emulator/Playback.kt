@@ -95,7 +95,6 @@ internal class Playback(
                 core.nativeStart()
             }
         }
-        signal(Event.STARTED)
     }
 
     private fun read(file: File): ByteArray? = try {
@@ -177,6 +176,7 @@ internal class Playback(
         var track = audioTrack()
         var lastVolume = -1f
         var waiting = false
+        var started = false
         var frames = 0
         var last = System.nanoTime()
         var deadline = last
@@ -222,6 +222,10 @@ internal class Playback(
                     val written = track.write(sound, count * 4, AudioTrack.WRITE_BLOCKING)
                     if (written < 0) { track.release(); track = null; signal(Event.AUDIO_ERROR) }
                 }
+                if (!started) {
+                    started = true
+                    signal(Event.STARTED)
+                }
                 val now = System.nanoTime()
                 frames++
                 if (now - last >= 1_000_000_000L) {
@@ -249,9 +253,11 @@ internal class Playback(
         } catch (_: LinkageError) {
             signal(Event.ERROR)
         } finally {
-            gb?.nativeRelease()
-            gba?.nativeRelease()
-            nds?.nativeRelease()
+            try {
+                gb?.nativeRelease()
+                gba?.nativeRelease()
+                nds?.nativeRelease()
+            } catch (_: LinkageError) { signal(Event.ERROR) }
         }
     }
 
