@@ -38,7 +38,6 @@ import com.mochi.emulator.designsystem.util.getConsoleColor
 import com.mochi.emulator.designsystem.util.getConsoleDisplayName
 import com.mochi.emulator.designsystem.util.getConsoleIcon
 import com.mochi.emulator.designsystem.util.getConsoleShortName
-import com.mochi.emulator.features.home.model.HomeDemoData
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
@@ -63,9 +62,7 @@ fun GameCard(
 
     Card(
         modifier = modifier
-            .fillMaxWidth()
-            .width(160.dp)
-            .height(200.dp)
+            .width(176.dp)
             .clip(RoundedCornerShape(12.dp)),
         onClick = onClick,
         colors = CardDefaults.cardColors(
@@ -86,10 +83,11 @@ fun GameCard(
                     .height(120.dp)
                     .clip(RoundedCornerShape(8.dp))
             ) {
-                if (game.coverPath != null && game.coverPath!!.isNotBlank()) {
+                val coverPath = game.coverPath
+                if (!coverPath.isNullOrBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current)
-                            .data(game.coverPath!!)
+                            .data(coverPath)
                             .crossfade(true)
                             .build(),
                         contentDescription = game.title ?: game.fileName,
@@ -247,5 +245,3 @@ fun formatPlayTime(millis: Long): String {
         return "${minutes}m"
     }
 }
-
-// Need LocalContext import

@@ -41,7 +41,7 @@ object HomeDemoData {
             isFavorite = true,
             playTime = 45 * 60 * 60 * 1000, // 45 hours
             lastPlayed = System.currentTimeMillis() - 2 * 60 * 60 * 1000, // 2 hours ago
-            dateAdded = System.currentTimeMillis() - 30 * 24 * 60 * 60 * 1000,
+            dateAdded = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000,
             fileSize = 1024 * 1024, // 1 MB
         ),
         Game(
@@ -61,7 +61,7 @@ object HomeDemoData {
             isFavorite = true,
             playTime = 62 * 60 * 60 * 1000, // 62 hours
             lastPlayed = System.currentTimeMillis() - 24 * 60 * 60 * 1000, // 1 day ago
-            dateAdded = System.currentTimeMillis() - 60 * 24 * 60 * 60 * 1000,
+            dateAdded = System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000,
             fileSize = 2 * 1024 * 1024, // 2 MB
         ),
         Game(
@@ -80,8 +80,8 @@ object HomeDemoData {
             coverPath = null,
             isFavorite = false,
             playTime = 12 * 60 * 60 * 1000, // 12 hours
-            lastPlayed = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000, // 1 week ago
-            dateAdded = System.currentTimeMillis() - 90 * 24 * 60 * 60 * 1000,
+            lastPlayed = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000, // 1 week ago
+            dateAdded = System.currentTimeMillis() - 90L * 24 * 60 * 60 * 1000,
             fileSize = 8 * 1024 * 1024, // 8 MB
         ),
         Game(
@@ -100,8 +100,8 @@ object HomeDemoData {
             coverPath = null,
             isFavorite = true,
             playTime = 28 * 60 * 60 * 1000, // 28 hours
-            lastPlayed = System.currentTimeMillis() - 3 * 24 * 60 * 60 * 1000, // 3 days ago
-            dateAdded = System.currentTimeMillis() - 120 * 24 * 60 * 60 * 1000,
+            lastPlayed = System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000, // 3 days ago
+            dateAdded = System.currentTimeMillis() - 120L * 24 * 60 * 60 * 1000,
             fileSize = 32 * 1024 * 1024, // 32 MB
         ),
         Game(
@@ -120,8 +120,8 @@ object HomeDemoData {
             coverPath = null,
             isFavorite = false,
             playTime = 8 * 60 * 60 * 1000, // 8 hours
-            lastPlayed = System.currentTimeMillis() - 14 * 24 * 60 * 60 * 1000, // 2 weeks ago
-            dateAdded = System.currentTimeMillis() - 150 * 24 * 60 * 60 * 1000,
+            lastPlayed = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000, // 2 weeks ago
+            dateAdded = System.currentTimeMillis() - 150L * 24 * 60 * 60 * 1000,
             fileSize = 32 * 1024, // 32 KB
         ),
     )

@@ -6,13 +6,17 @@ pkg=com.mochi.emulator.debug
 mkdir -p smoke
 trap 'adb logcat -b crash -d > smoke/crash.txt' EXIT
 adb install app/build/outputs/apk/debug/app-debug.apk
-adb shell settings put system accelerometer_rotation 0
+adb shell settings put system accelerometer_rotation 1
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 
 rotate() {
-    adb shell settings put system user_rotation "$1"
-    sleep 2
+    if [[ "$1" == 1 ]]; then
+        adb emu sensor set acceleration 9.8:0:0
+    else
+        adb emu sensor set acceleration 0:9.8:0
+    fi
+    sleep 3
 }
 
 check_home() {
@@ -25,6 +29,7 @@ check_home() {
             break
         fi
     done
+    adb shell dumpsys window displays > "smoke/$name-display.txt"
     adb exec-out screencap -p > "smoke/$name.png"
     python3 - "$name" <<'PY'
 import struct, sys, xml.etree.ElementTree as ET

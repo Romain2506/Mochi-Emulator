@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -30,9 +30,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.annotation.OptIn
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,7 +76,6 @@ fun HomeScreen(
 ) {
     val colors = mochiColors()
     val scrollState = rememberScrollState()
-    val showTopAppBar by remember { mutableStateOf(true) }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -131,25 +127,24 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                // Continue Playing Section
-                ContinuePlayingSection(
-                    modifier = Modifier.fillMaxWidth(),
+                GameSection(
+                    title = stringResource(R.string.home_continue_playing),
+                    games = HomeDemoData.continuePlayingGames,
                     onGameClick = onGameClick,
-                    colors = colors
+                    colors = colors,
+                    showPlayButton = true,
                 )
-
-                // Recently Played Section
-                RecentlyPlayedSection(
-                    modifier = Modifier.fillMaxWidth(),
+                GameSection(
+                    title = stringResource(R.string.home_recently_played),
+                    games = HomeDemoData.recentlyPlayedGames,
                     onGameClick = onGameClick,
-                    colors = colors
+                    colors = colors,
                 )
-
-                // Favorites Section
-                FavoritesSection(
-                    modifier = Modifier.fillMaxWidth(),
+                GameSection(
+                    title = stringResource(R.string.home_favorites),
+                    games = HomeDemoData.favoriteGames,
                     onGameClick = onGameClick,
-                    colors = colors
+                    colors = colors,
                 )
 
                 // Quick Actions Section
@@ -178,218 +173,27 @@ fun HomeScreen(
     }
 }
 
-// Demo data for preview and testing
-object HomeDemoData {
-    val demoGames = listOf(
-        Game(
-            id = 1,
-            filePath = "/storage/emulated/0/ROMs/GB/Pokemon Red.gb",
-            fileName = "Pokemon Red.gb",
-            consoleType = ConsoleType.GAME_BOY.id,
-            title = "Pokémon Red Version",
-            region = "USA",
-            developer = "Game Freak",
-            publisher = "Nintendo",
-            releaseDate = "1998-09-28",
-            genre = "RPG",
-            players = 1,
-            serial = "DMG-APAE-USA",
-            coverPath = null,
-            isFavorite = true,
-            playTime = 45 * 60 * 60 * 1000, // 45 hours
-            lastPlayed = System.currentTimeMillis() - 2 * 60 * 60 * 1000, // 2 hours ago
-            dateAdded = System.currentTimeMillis() - 30 * 24 * 60 * 60 * 1000,
-            fileSize = 1024 * 1024, // 1 MB
-        ),
-        Game(
-            id = 2,
-            filePath = "/storage/emulated/0/ROMs/GBC/Pokemon Crystal.gbc",
-            fileName = "Pokemon Crystal.gbc",
-            consoleType = ConsoleType.GAME_BOY_COLOR.id,
-            title = "Pokémon Crystal Version",
-            region = "USA",
-            developer = "Game Freak",
-            publisher = "Nintendo",
-            releaseDate = "2001-07-29",
-            genre = "RPG",
-            players = 1,
-            serial = "CGB-AXPE-USA",
-            coverPath = null,
-            isFavorite = true,
-            playTime = 62 * 60 * 60 * 1000, // 62 hours
-            lastPlayed = System.currentTimeMillis() - 24 * 60 * 60 * 1000, // 1 day ago
-            dateAdded = System.currentTimeMillis() - 60 * 24 * 60 * 60 * 1000,
-            fileSize = 2 * 1024 * 1024, // 2 MB
-        ),
-        Game(
-            id = 3,
-            filePath = "/storage/emulated/0/ROMs/GBA/Metroid Fusion.gba",
-            fileName = "Metroid Fusion.gba",
-            consoleType = ConsoleType.GAME_BOY_ADVANCE.id,
-            title = "Metroid Fusion",
-            region = "USA",
-            developer = "Nintendo R&D1",
-            publisher = "Nintendo",
-            releaseDate = "2002-11-15",
-            genre = "Action-Adventure",
-            players = 1,
-            serial = "AGB-AMFE-USA",
-            coverPath = null,
-            isFavorite = false,
-            playTime = 12 * 60 * 60 * 1000, // 12 hours
-            lastPlayed = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000, // 1 week ago
-            dateAdded = System.currentTimeMillis() - 90 * 24 * 60 * 60 * 1000,
-            fileSize = 8 * 1024 * 1024, // 8 MB
-        ),
-        Game(
-            id = 4,
-            filePath = "/storage/emulated/0/ROMs/NDS/New Super Mario Bros.nds",
-            fileName = "New Super Mario Bros.nds",
-            consoleType = ConsoleType.NINTENDO_DS.id,
-            title = "New Super Mario Bros.",
-            region = "USA",
-            developer = "Nintendo EAD",
-            publisher = "Nintendo",
-            releaseDate = "2006-05-15",
-            genre = "Platformer",
-            players = 1,
-            serial = "NTR-ANMP-USA",
-            coverPath = null,
-            isFavorite = true,
-            playTime = 28 * 60 * 60 * 1000, // 28 hours
-            lastPlayed = System.currentTimeMillis() - 3 * 24 * 60 * 60 * 1000, // 3 days ago
-            dateAdded = System.currentTimeMillis() - 120 * 24 * 60 * 60 * 1000,
-            fileSize = 32 * 1024 * 1024, // 32 MB
-        ),
-        Game(
-            id = 5,
-            filePath = "/storage/emulated/0/ROMs/GB/Tetris.gb",
-            fileName = "Tetris.gb",
-            consoleType = ConsoleType.GAME_BOY.id,
-            title = "Tetris",
-            region = "World",
-            developer = "Nintendo R&D1",
-            publisher = "Nintendo",
-            releaseDate = "1989-06-14",
-            genre = "Puzzle",
-            players = 1,
-            serial = "DMG-TP-USA",
-            coverPath = null,
-            isFavorite = false,
-            playTime = 8 * 60 * 60 * 1000, // 8 hours
-            lastPlayed = System.currentTimeMillis() - 14 * 24 * 60 * 60 * 1000, // 2 weeks ago
-            dateAdded = System.currentTimeMillis() - 150 * 24 * 60 * 60 * 1000,
-            fileSize = 32 * 1024, // 32 KB
-        ),
-    )
-
-    val continuePlayingGames = listOf(demoGames[0], demoGames[3])
-    val recentlyPlayedGames = listOf(demoGames[0], demoGames[3], demoGames[2], demoGames[1])
-    val favoriteGames = listOf(demoGames[0], demoGames[1], demoGames[3])
-}
-
 @Composable
-fun ContinuePlayingSection(
-    modifier: Modifier,
+private fun GameSection(
+    title: String,
+    games: List<Game>,
     onGameClick: (Game) -> Unit,
     colors: MochiColors,
+    showPlayButton: Boolean = false,
 ) {
-    val games = HomeDemoData.continuePlayingGames
     if (games.isEmpty()) return
-
-    Column(modifier = modifier) {
-        SectionHeader(
-            title = stringResource(R.string.home_continue_playing),
-            onShowAllClick = { /* TODO */ },
-            colors = colors
-        )
-
-        androidx.compose.foundation.lazy.LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
+    Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        SectionHeader(title = title, onShowAllClick = { /* TODO: Open library */ }, colors = colors)
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(games) { game ->
+            items(games, key = { it.id }) { game ->
                 GameCard(
                     game = game,
                     onClick = { onGameClick(game) },
-                    showPlayButton = true,
-                    colors = colors
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun RecentlyPlayedSection(
-    modifier: Modifier,
-    onGameClick: (Game) -> Unit,
-    colors: MochiColors,
-) {
-    val games = HomeDemoData.recentlyPlayedGames
-    if (games.isEmpty()) return
-
-    Column(modifier = modifier.padding(top = 24.dp)) {
-        SectionHeader(
-            title = stringResource(R.string.home_recently_played),
-            onShowAllClick = { /* TODO: Navigate to library with recent filter */ },
-            colors = colors
-        )
-
-        androidx.compose.foundation.lazy.LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-        ) {
-            items(games) { game ->
-                GameCard(
-                    game = game,
-                    onClick = { onGameClick(game) },
-                    showPlayButton = false,
-                    colors = colors
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun FavoritesSection(
-    modifier: Modifier,
-    onGameClick: (Game) -> Unit,
-    colors: MochiColors,
-) {
-    val games = HomeDemoData.favoriteGames
-    if (games.isEmpty()) return
-
-    Column(modifier = modifier.padding(top = 24.dp)) {
-        SectionHeader(
-            title = stringResource(R.string.home_favorites),
-            onShowAllClick = { /* TODO: Navigate to library with favorite filter */ },
-            colors = colors
-        )
-
-        androidx.compose.foundation.lazy.LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-        ) {
-            items(games) { game ->
-                GameCard(
-                    game = game,
-                    onClick = { onGameClick(game) },
-                    showPlayButton = false,
-                    colors = colors
+                    showPlayButton = showPlayButton,
+                    colors = colors,
                 )
             }
         }
