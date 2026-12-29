@@ -15,6 +15,26 @@ allprojects {
     group = "com.mochi.emulator"
     version = "1.0.0-SNAPSHOT"
 
+    // Keep tool and test classpaths on maintained patch lines as well.
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            val version = requested.version.orEmpty()
+            when {
+                requested.group == "io.netty" && version.startsWith("4.1.") ->
+                    useVersion("4.1.142.Final")
+                requested.group == "io.grpc" && version.startsWith("1.57.") ->
+                    useVersion("1.76.0")
+                requested.group == "com.google.protobuf" && version.startsWith("3.") ->
+                    useVersion("3.25.8")
+                requested.group == "commons-io" && requested.name == "commons-io" ->
+                    useVersion("2.22.0")
+                requested.group == "com.google.guava" && requested.name == "guava" &&
+                    version.substringBefore(".").toIntOrNull()?.let { it < 33 } == true ->
+                    useVersion(if (version.endsWith("-android")) "33.5.0-android" else "33.5.0-jre")
+            }
+        }
+    }
+
     // Apply dependency check to all projects
     apply(plugin = "org.owasp.dependencycheck")
 

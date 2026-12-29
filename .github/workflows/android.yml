@@ -37,6 +37,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          gradle-home-cache-excludes: |
+            caches/build-cache-*
+            caches/*/kotlin-dsl/**
       - name: Android SDK and native sources
         shell: bash
         run: |
