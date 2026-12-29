@@ -103,6 +103,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val wide = maxWidth > maxHeight
+            val controlsHeight = minOf(maxHeight * .4f, 260.dp)
             when {
                 peer != null && wide -> Row(Modifier.fillMaxSize()) {
                     repeat(2) { player ->
@@ -121,7 +122,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                 }
                 else -> Column(Modifier.fillMaxSize()) {
                     Screens(session, Modifier.weight(1f).fillMaxWidth())
-                    Pad(session, 0, Side.BOTH, vibrate, Modifier.fillMaxWidth().height(minOf(maxHeight * .4f, 260.dp)))
+                    Pad(session, 0, Side.BOTH, vibrate, Modifier.fillMaxWidth().height(controlsHeight))
                 }
             }
             if (!ready || paused) {
