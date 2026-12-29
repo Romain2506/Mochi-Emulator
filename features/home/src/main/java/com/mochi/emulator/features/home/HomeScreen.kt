@@ -5,6 +5,7 @@ package com.mochi.emulator.features.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
@@ -442,22 +440,13 @@ fun QuickActionsSection(
             colors = colors
         )
 
-        LazyHorizontalGrid(
-            rows = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            contentPadding = PaddingValues(horizontal = 0.dp),
-        ) {
-            items(actions) { action ->
-                QuickActionCard(
-                    action = action,
-                    onClick = { onActionClick(action) },
-                    colors = colors
-                )
-            }
+        HomeCardGrid(actions) { action, cardModifier ->
+            QuickActionCard(
+                modifier = cardModifier,
+                action = action,
+                onClick = { onActionClick(action) },
+                colors = colors
+            )
         }
     }
 }
@@ -534,21 +523,31 @@ fun ConsoleCollectionSection(
             colors = colors
         )
 
-        LazyHorizontalGrid(
-            rows = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            contentPadding = PaddingValues(horizontal = 0.dp),
-        ) {
-            items(consoles) { console ->
-                ConsoleCard(
-                    console = console,
-                    onClick = { /* TODO: Navigate to library filtered by console */ },
-                    colors = colors
-                )
+        HomeCardGrid(consoles) { console, cardModifier ->
+            ConsoleCard(
+                modifier = cardModifier,
+                console = console,
+                onClick = { /* TODO: Navigate to library filtered by console */ },
+                colors = colors
+            )
+        }
+    }
+}
+
+// These small collections share the page scroll. Measure rows by their contents.
+@Composable
+private fun <T> HomeCardGrid(items: List<T>, card: @Composable (T, Modifier) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        val columns = when {
+            maxWidth >= 636.dp -> 4
+            maxWidth >= 292.dp -> 2
+            else -> 1
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items.chunked(columns).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    group.forEach { item -> card(item, Modifier.weight(1f)) }
+                }
             }
         }
     }

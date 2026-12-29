@@ -93,7 +93,6 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|density|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Mochi.NoActionBar"
-            android:screenOrientation="sensorLandscape"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
             android:autoRemoveFromRecents="false">
