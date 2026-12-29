@@ -520,20 +520,25 @@ Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativeSetCheats(
 
     GambatteCore* core = getCore();
 
-    jsize count = env->GetArrayLength(codes);
+    const jsize count = env->GetArrayLength(codes);
+    if (env->GetArrayLength(descriptions) != count || env->GetArrayLength(enabled) != count) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "Mismatched cheat arrays");
+        return;
+    }
+    std::vector<jboolean> flags(count);
+    if (count > 0) env->GetBooleanArrayRegion(enabled, 0, count, flags.data());
+    if (env->ExceptionCheck()) return;
     std::vector<std::pair<std::string, std::string>> cheats;
 
     for (jsize i = 0; i < count; i++) {
+        if (!flags[i]) continue;
         jstring codeStr = static_cast<jstring>(env->GetObjectArrayElement(codes, i));
         jstring descStr = static_cast<jstring>(env->GetObjectArrayElement(descriptions, i));
-        jboolean en = env->GetBooleanArrayElements(enabled, nullptr)[i];
 
         const char* code = env->GetStringUTFChars(codeStr, nullptr);
         const char* desc = env->GetStringUTFChars(descStr, nullptr);
 
-        if (en) {
-            cheats.emplace_back(code, desc);
-        }
+        cheats.emplace_back(code, desc);
 
         env->ReleaseStringUTFChars(codeStr, code);
         env->ReleaseStringUTFChars(descStr, desc);

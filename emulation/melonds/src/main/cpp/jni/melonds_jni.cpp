@@ -505,15 +505,15 @@ static void releaseCore() {
 extern "C" {
 
 JNIEXPORT jboolean JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeInitialize(
-    JNIEnv* env, jobject thiz, jobject assetManager) {
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeInitialize(
+    JNIEnv* env, jobject thiz, jobject assetManager, jstring biosPath, jstring firmwarePath) {
 
     MelonDSCore* core = getCore();
     return core->initialize(env, assetManager) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeLoadGame(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeLoadGame(
     JNIEnv* env, jobject thiz, jstring path) {
 
     MelonDSCore* core = getCore();
@@ -524,7 +524,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeLoadGame(
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeLoadGameFromBytes(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeLoadGameFromBytes(
     JNIEnv* env, jobject thiz, jbyteArray data, jstring fileName) {
 
     MelonDSCore* core = getCore();
@@ -538,35 +538,35 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeLoadGameFromBytes(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeStart(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeStart(
     JNIEnv* env, jobject thiz) {
     MelonDSCore* core = getCore();
     core->start();
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativePause(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativePause(
     JNIEnv* env, jobject thiz) {
     MelonDSCore* core = getCore();
     core->pause();
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeResume(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeResume(
     JNIEnv* env, jobject thiz) {
     MelonDSCore* core = getCore();
     core->resume();
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeStop(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeStop(
     JNIEnv* env, jobject thiz) {
     MelonDSCore* core = getCore();
     core->stop();
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSaveState(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSaveState(
     JNIEnv* env, jobject thiz, jint slot) {
 
     MelonDSCore* core = getCore();
@@ -580,7 +580,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSaveState(
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeLoadState(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeLoadState(
     JNIEnv* env, jobject thiz, jint slot, jbyteArray data) {
 
     MelonDSCore* core = getCore();
@@ -595,7 +595,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeLoadState(
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSaveRam(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSaveRam(
     JNIEnv* env, jobject thiz) {
 
     MelonDSCore* core = getCore();
@@ -609,7 +609,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSaveRam(
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeLoadRam(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeLoadRam(
     JNIEnv* env, jobject thiz, jbyteArray data) {
 
     MelonDSCore* core = getCore();
@@ -624,15 +624,15 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeLoadRam(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetInput(
-    JNIEnv* env, jobject thiz, jint player, jint buttons) {
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetInput(
+    JNIEnv* env, jobject thiz, jint player, jint buttons, jint touchX, jint touchY, jint touchPressure) {
 
     MelonDSCore* core = getCore();
     core->setInput(player, static_cast<uint32_t>(buttons));
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetCoreOption(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetCoreOption(
     JNIEnv* env, jobject thiz, jstring key, jstring value) {
 
     MelonDSCore* core = getCore();
@@ -646,7 +646,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetCoreOption(
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeGetCoreOption(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeGetCoreOption(
     JNIEnv* env, jobject thiz, jstring key) {
 
     MelonDSCore* core = getCore();
@@ -658,21 +658,21 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeGetCoreOption(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeReset(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeReset(
     JNIEnv* env, jobject thiz) {
     MelonDSCore* core = getCore();
     core->reset();
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeHardReset(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeHardReset(
     JNIEnv* env, jobject thiz) {
     MelonDSCore* core = getCore();
     core->hardReset();
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeTakeScreenshot(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeTakeScreenshot(
     JNIEnv* env, jobject thiz) {
 
     MelonDSCore* core = getCore();
@@ -688,7 +688,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeTakeScreenshot(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetFastForward(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetFastForward(
     JNIEnv* env, jobject thiz, jboolean enabled, jfloat speed) {
 
     MelonDSCore* core = getCore();
@@ -696,7 +696,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetFastForward(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetRewind(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetRewind(
     JNIEnv* env, jobject thiz, jboolean enabled) {
 
     MelonDSCore* core = getCore();
@@ -704,7 +704,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetRewind(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeRewindStep(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeRewindStep(
     JNIEnv* env, jobject thiz) {
 
     MelonDSCore* core = getCore();
@@ -712,7 +712,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeRewindStep(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeGetFrames(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeGetFrames(
     JNIEnv* env, jobject thiz, jobject topBuffer, jobject bottomBuffer, jint width, jint height) {
 
     MelonDSCore* core = getCore();
@@ -725,7 +725,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeGetFrames(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetScreenLayout(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetScreenLayout(
     JNIEnv* env, jobject thiz, jint layout) {
 
     MelonDSCore* core = getCore();
@@ -733,7 +733,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetScreenLayout(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSwapScreens(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSwapScreens(
     JNIEnv* env, jobject thiz, jboolean swap) {
 
     MelonDSCore* core = getCore();
@@ -741,7 +741,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSwapScreens(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetGapSize(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetGapSize(
     JNIEnv* env, jobject thiz, jint gap) {
 
     MelonDSCore* core = getCore();
@@ -749,7 +749,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetGapSize(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetMicrophoneInput(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetMicrophoneInput(
     JNIEnv* env, jobject thiz, jboolean enabled, jbyteArray data) {
 
     MelonDSCore* core = getCore();
@@ -766,7 +766,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetMicrophoneInput(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetMotionData(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetMotionData(
     JNIEnv* env, jobject thiz, jfloat x, jfloat y, jfloat z) {
 
     MelonDSCore* core = getCore();
@@ -774,25 +774,30 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetMotionData(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetCheats(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetCheats(
     JNIEnv* env, jobject thiz, jobjectArray codes, jobjectArray descriptions, jbooleanArray enabled) {
 
     MelonDSCore* core = getCore();
 
-    jsize count = env->GetArrayLength(codes);
+    const jsize count = env->GetArrayLength(codes);
+    if (env->GetArrayLength(descriptions) != count || env->GetArrayLength(enabled) != count) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "Mismatched cheat arrays");
+        return;
+    }
+    std::vector<jboolean> flags(count);
+    if (count > 0) env->GetBooleanArrayRegion(enabled, 0, count, flags.data());
+    if (env->ExceptionCheck()) return;
     std::vector<std::pair<std::string, std::string>> cheats;
 
     for (jsize i = 0; i < count; i++) {
+        if (!flags[i]) continue;
         jstring codeStr = static_cast<jstring>(env->GetObjectArrayElement(codes, i));
         jstring descStr = static_cast<jstring>(env->GetObjectArrayElement(descriptions, i));
-        jboolean en = env->GetBooleanArrayElements(enabled, nullptr)[i];
 
         const char* code = env->GetStringUTFChars(codeStr, nullptr);
         const char* desc = env->GetStringUTFChars(descStr, nullptr);
 
-        if (en) {
-            cheats.emplace_back(code, desc);
-        }
+        cheats.emplace_back(code, desc);
 
         env->ReleaseStringUTFChars(codeStr, code);
         env->ReleaseStringUTFChars(descStr, desc);
@@ -804,7 +809,7 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetCheats(
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetWiFiEnabled(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetWiFiEnabled(
     JNIEnv* env, jobject thiz, jboolean enabled) {
 
     MelonDSCore* core = getCore();
@@ -812,21 +817,21 @@ Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeSetWiFiEnabled(
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeIsRunning(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeIsRunning(
     JNIEnv* env, jobject thiz) {
     MelonDSCore* core = getCore();
     return core->isRunning() ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeIsGameLoaded(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeIsGameLoaded(
     JNIEnv* env, jobject thiz) {
     MelonDSCore* core = getCore();
     return core->isGameLoaded() ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL
-Java_com_mochi_emulator_emulation_melonds_MelonDSCore_nativeRelease(
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeRelease(
     JNIEnv* env, jobject thiz) {
     MelonDSCore* core = getCore();
     core->cleanup();

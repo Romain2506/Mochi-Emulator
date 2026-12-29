@@ -29,6 +29,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Check Kotlin and native signatures
+        shell: pwsh
+        run: ./.github/check-jni.ps1
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
