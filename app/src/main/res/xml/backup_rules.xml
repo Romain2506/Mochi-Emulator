@@ -9,8 +9,4 @@
     <include domain="file" path="themes" />
     <include domain="file" path="shaders" />
     <include domain="file" path="bios" />
-    <exclude domain="file" path="cache" />
-    <exclude domain="file" path="temp" />
-    <exclude domain="file" path="downloads" />
-    <exclude domain="file" path="logs" />
 </full-backup-content>

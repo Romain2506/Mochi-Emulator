@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Base theme - inherit from MaterialComponents for View-based styles -->
-    <style name="Theme.Mochi" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Mochi.Platform" parent="Theme.MaterialComponents.DayNight.NoActionBar" />
+    <style name="Theme.Mochi" parent="Theme.Mochi.Platform">
         <item name="colorPrimary">@color/mochi_primary</item>
         <item name="colorPrimaryContainer">@color/mochi_primary_container</item>
         <item name="colorOnPrimary">@color/mochi_on_primary</item>
@@ -40,31 +41,7 @@
         <item name="colorSurfaceContainerLow">@color/mochi_surface_container_low</item>
         <item name="colorSurfaceContainerLowest">@color/mochi_surface_container_lowest</item>
 
-        <!-- Material3 theme attributes that don't exist in MaterialComponents -->
-        <item name="colorSurfaceContainerLow">@color/mochi_surface_container_low</item>
-        <item name="colorSurfaceContainerLowest">@color/mochi_surface_container_lowest</item>
-        <item name="colorSurfaceBright">@color/mochi_surface_bright</item>
-        <item name="colorSurfaceContainer">@color/mochi_surface_container</item>
-        <item name="colorSurfaceContainerHigh">@color/mochi_surface_container_high</item>
-        <item name="colorSurfaceContainerHighest">@color/mochi_surface_container_highest</item>
-        <item name="colorOnSurface">@color/mochi_on_surface</item>
-        <item name="colorOnSurfaceVariant">@color/mochi_on_surface_variant</item>
-        <item name="colorOutline">@color/mochi_outline</item>
-        <item name="colorOutlineVariant">@color/mochi_outline_variant</item>
-        <item name="colorBackground">@color/mochi_background</item>
-        <item name="colorOnBackground">@color/mochi_on_background</item>
-        <item name="colorInverseSurface">@color/mochi_inverse_surface</item>
-        <item name="colorOnInverseSurface">@color/mochi_inverse_on_surface</item>
-        <item name="colorInversePrimary">@color/mochi_inverse_primary</item>
-        <item name="colorScrim">@color/mochi_scrim</item>
-        <item name="colorShadow">@color/mochi_shadow</item>
         <item name="shapeAppearanceMedium">@style/ShapeAppearance.Mochi.Medium</item>
-        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Mochi.Small</item>
-        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Mochi.Medium</item>
-        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Mochi.Large</item>
-        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.Mochi.ExtraLarge</item>
-
-        <!-- Shape appearance -->
         <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Mochi.Small</item>
         <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Mochi.Medium</item>
         <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Mochi.Large</item>
@@ -87,7 +64,6 @@
         <!-- Window -->
         <item name="android:windowBackground">@color/mochi_background</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
@@ -109,7 +85,6 @@
     <!-- Fullscreen theme for game player -->
     <style name="Theme.Mochi.Fullscreen" parent="Theme.Mochi.NoActionBar">
         <item name="android:windowFullscreen">true</item>
-        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 
     <!-- Shape appearances - inherit from MaterialComponents (these exist) -->
@@ -164,7 +139,7 @@
 
     <!-- Text appearances - fully defined without parent inheritance (MaterialComponents doesn't have Material3 styles) -->
     <!-- Base text appearance -->
-    <style name="TextAppearance.Mochi">
+    <style name="TextAppearance.Mochi" parent="@android:style/TextAppearance">
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">normal</item>
@@ -178,7 +153,7 @@
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:letterSpacing">-0.025</item>
-        <item name="android:lineHeight">64sp</item>
+        <item name="lineHeight">64sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.HeadlineMedium">
@@ -186,7 +161,7 @@
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:letterSpacing">0</item>
-        <item name="android:lineHeight">52sp</item>
+        <item name="lineHeight">52sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.HeadlineSmall">
@@ -194,7 +169,7 @@
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:letterSpacing">0</item>
-        <item name="android:lineHeight">44sp</item>
+        <item name="lineHeight">44sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.TitleLarge">
@@ -202,7 +177,7 @@
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:letterSpacing">0</item>
-        <item name="android:lineHeight">28sp</item>
+        <item name="lineHeight">28sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.TitleMedium">
@@ -210,7 +185,7 @@
         <item name="android:textStyle">normal</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:letterSpacing">0.015</item>
-        <item name="android:lineHeight">24sp</item>
+        <item name="lineHeight">24sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.TitleSmall">
@@ -218,7 +193,7 @@
         <item name="android:textStyle">normal</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:letterSpacing">0.01</item>
-        <item name="android:lineHeight">20sp</item>
+        <item name="lineHeight">20sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.BodyLarge">
@@ -226,7 +201,7 @@
         <item name="android:textStyle">normal</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:letterSpacing">0.005</item>
-        <item name="android:lineHeight">24sp</item>
+        <item name="lineHeight">24sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.BodyMedium">
@@ -234,7 +209,7 @@
         <item name="android:textStyle">normal</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="android:letterSpacing">0.0025</item>
-        <item name="android:lineHeight">20sp</item>
+        <item name="lineHeight">20sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.BodySmall">
@@ -242,7 +217,7 @@
         <item name="android:textStyle">normal</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="android:letterSpacing">0.004</item>
-        <item name="android:lineHeight">16sp</item>
+        <item name="lineHeight">16sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.LabelLarge">
@@ -250,7 +225,7 @@
         <item name="android:textStyle">normal</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:letterSpacing">0.001</item>
-        <item name="android:lineHeight">20sp</item>
+        <item name="lineHeight">20sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.LabelMedium">
@@ -258,7 +233,7 @@
         <item name="android:textStyle">normal</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="android:letterSpacing">0.005</item>
-        <item name="android:lineHeight">16sp</item>
+        <item name="lineHeight">16sp</item>
     </style>
 
     <style name="TextAppearance.Mochi.LabelSmall">
@@ -266,7 +241,7 @@
         <item name="android:textStyle">normal</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="android:letterSpacing">0.005</item>
-        <item name="android:lineHeight">16sp</item>
+        <item name="lineHeight">16sp</item>
     </style>
 
     <!-- Custom component styles - fully defined without MaterialComponents inheritance (widget styles don't exist in 1.13.0-alpha01) -->

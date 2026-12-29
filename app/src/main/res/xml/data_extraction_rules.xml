@@ -9,11 +9,6 @@
         <include domain="file" path="covers" />
         <include domain="file" path="themes" />
         <include domain="file" path="shaders" />
-        <exclude domain="file" path="cache" />
-        <exclude domain="file" path="temp" />
-        <exclude domain="file" path="downloads" />
-        <exclude domain="file" path="logs" />
-        <exclude domain="file" path="bios" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="." />
@@ -24,10 +19,5 @@
         <include domain="file" path="covers" />
         <include domain="file" path="themes" />
         <include domain="file" path="shaders" />
-        <exclude domain="file" path="cache" />
-        <exclude domain="file" path="temp" />
-        <exclude domain="file" path="downloads" />
-        <exclude domain="file" path="logs" />
-        <exclude domain="file" path="bios" />
     </device-transfer>
 </data-extraction-rules>
