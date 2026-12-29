@@ -13,10 +13,12 @@
 #include <mutex>
 #include <cstdint>
 #include <cstdio>
+#include <algorithm>
 
 // mGBA core includes
 extern "C" {
 #include <mgba/core/core.h>
+#include <mgba/core/blip_buf.h>
 #include <mgba/core/interface.h>
 #include <mgba/core/cheats.h>
 #include <mgba/core/config.h>
@@ -48,118 +50,6 @@ enum GBAButtons {
     BTN_L = 0x0200,
 };
 
-// VFile wrapper for Android assets - match mgba's VFile struct exactly
-struct AndroidVFile {
-    struct VFile d;
-    AAssetManager* assetManager;
-    AAsset* asset;
-    std::string path;
-    bool isMemory;
-    const uint8_t* memoryData;
-    size_t memorySize;
-    size_t memoryPos;
-};
-
-// Match mgba's VFile function signatures exactly: off_t seek, ssize_t read/write/size, bool close
-static ssize_t androidVFileRead(struct VFile* vf, void* buffer, size_t size) {
-    AndroidVFile* avf = (AndroidVFile*)vf;
-    if (avf->isMemory) {
-        size_t remaining = avf->memorySize - avf->memoryPos;
-        size_t toRead = size < remaining ? size : remaining;
-        if (toRead > 0) {
-            memcpy(buffer, avf->memoryData + avf->memoryPos, toRead);
-            avf->memoryPos += toRead;
-        }
-        return (ssize_t)toRead;
-    } else if (avf->asset) {
-        return (ssize_t)AAsset_read(avf->asset, buffer, size);
-    }
-    return 0;
-}
-
-static ssize_t androidVFileWrite(struct VFile* vf, const void* buffer, size_t size) {
-    (void)vf; (void)buffer; (void)size;
-    return 0; // Read-only
-}
-
-static off_t androidVFileSeek(struct VFile* vf, off_t offset, int whence) {
-    AndroidVFile* avf = (AndroidVFile*)vf;
-    if (avf->isMemory) {
-        off_t newPos = 0;
-        switch (whence) {
-            case SEEK_SET: newPos = offset; break;
-            case SEEK_CUR: newPos = (off_t)avf->memoryPos + offset; break;
-            case SEEK_END: newPos = (off_t)avf->memorySize + offset; break;
-        }
-        if (newPos < 0) newPos = 0;
-        if (newPos > (off_t)avf->memorySize) newPos = (off_t)avf->memorySize;
-        avf->memoryPos = (size_t)newPos;
-        return newPos;
-    } else if (avf->asset) {
-        return AAsset_seek64(avf->asset, offset, whence);
-    }
-    return -1;
-}
-
-static ssize_t androidVFileSize(struct VFile* vf) {
-    AndroidVFile* avf = (AndroidVFile*)vf;
-    if (avf->isMemory) {
-        return (ssize_t)avf->memorySize;
-    } else if (avf->asset) {
-        return (ssize_t)AAsset_getLength64(avf->asset);
-    }
-    return -1;
-}
-
-static bool androidVFileClose(struct VFile* vf) {
-    AndroidVFile* avf = (AndroidVFile*)vf;
-    if (avf->asset) {
-        AAsset_close(avf->asset);
-        avf->asset = nullptr;
-    }
-    delete avf;
-    return true;
-}
-
-static struct VFile* androidVFileOpen(AAssetManager* assetManager, const char* path) {
-    AndroidVFile* avf = new AndroidVFile();
-    memset(avf, 0, sizeof(AndroidVFile));
-    avf->assetManager = assetManager;
-    avf->path = path;
-    avf->isMemory = false;
-
-    avf->asset = AAssetManager_open(assetManager, path, AASSET_MODE_BUFFER);
-    if (!avf->asset) {
-        delete avf;
-        return nullptr;
-    }
-
-    avf->d.read = androidVFileRead;
-    avf->d.write = androidVFileWrite;
-    avf->d.seek = androidVFileSeek;
-    avf->d.size = androidVFileSize;
-    avf->d.close = androidVFileClose;
-
-    return (struct VFile*)avf;
-}
-
-static struct VFile* androidVFileOpenMemory(const uint8_t* data, size_t size) {
-    AndroidVFile* avf = new AndroidVFile();
-    memset(avf, 0, sizeof(AndroidVFile));
-    avf->isMemory = true;
-    avf->memoryData = data;
-    avf->memorySize = size;
-    avf->memoryPos = 0;
-
-    avf->d.read = androidVFileRead;
-    avf->d.write = androidVFileWrite;
-    avf->d.seek = androidVFileSeek;
-    avf->d.size = androidVFileSize;
-    avf->d.close = androidVFileClose;
-
-    return (struct VFile*)avf;
-}
-
 // Wrapper class
 class MgbaCore {
 public:
@@ -173,40 +63,55 @@ public:
         assetManager_ = AAssetManager_fromJava(env, assetManager);
         core_ = mCoreCreate(mPLATFORM_GBA);
         if (!core_) return false;
-
+        if (!core_->init(core_)) { free(core_); core_ = nullptr; return false; }
         mCoreInitConfig(core_, "android");
-        mCoreLoadConfig(core_);
-
-        // Set up video buffer (240x160 for GBA)
+        mCoreConfigSetDefaultIntValue(&core_->config, "volume", 0x100);
+        mCoreConfigSetDefaultIntValue(&core_->config, "skipBios", 1);
+        mCoreConfigSetDefaultIntValue(&core_->config, "useBios", 0);
+        mCoreLoadForeignConfig(core_, &core_->config);
         videoBuffer_.resize(240 * 160);
         core_->setVideoBuffer(core_, videoBuffer_.data(), 240);
-
         return true;
     }
 
     bool loadGame(const std::string& path) {
-        if (!core_) return false;
-
-        struct VFile* vf = androidVFileOpen(assetManager_, path.c_str());
-        if (!vf) return false;
-
-        bool result = mCoreLoadFile(core_, path.c_str());
-        vf->close(vf);
-
-        return result;
+        if (!core_ || !mCoreLoadFile(core_, path.c_str())) return false;
+        prepare();
+        return true;
     }
 
     bool loadGameFromMemory(const uint8_t* data, size_t size) {
-        if (!core_) return false;
-
-        struct VFile* vf = androidVFileOpenMemory(data, size);
+        if (!core_ || !data || size < 192 || size > 33554432) return false;
+        VFile* vf = VFileMemChunk(data, size);
         if (!vf) return false;
-
-        bool result = mCorePreloadVF(core_, vf);
-        vf->close(vf);
-
-        return result;
+        if (!core_->isROM(vf)) { vf->close(vf); return false; }
+        vf->seek(vf, 0, SEEK_SET);
+        if (!core_->loadROM(core_, vf)) return false;
+        prepare();
+        return true;
     }
+
+    void prepare() {
+        core_->reset(core_);
+        core_->setAudioBufferSize(core_, 2048);
+        for (int i = 0; i < 2; i++)
+            blip_set_rates(core_->getAudioChannel(core_, i), core_->frequency(core_), 32768);
+    }
+
+    int step(uint32_t* video, int16_t* pcm, int keys) {
+        if (!core_ || !running_) return -1;
+        core_->setKeys(core_, keys);
+        core_->runFrame(core_);
+        for (size_t i = 0; i < videoBuffer_.size(); ++i)
+            video[i] = videoBuffer_[i] | 0xff000000u;
+        auto left = core_->getAudioChannel(core_, 0);
+        auto right = core_->getAudioChannel(core_, 1);
+        int n = std::min(1024, std::min(blip_samples_avail(left), blip_samples_avail(right)));
+        blip_read_samples(left, pcm, n, 1);
+        blip_read_samples(right, pcm + 1, n, 1);
+        return n;
+    }
+
 
     void start() {
         running_ = true;
@@ -228,13 +133,13 @@ public:
 
     bool saveState(int slot, std::vector<uint8_t>& outData) {
         if (!core_) return false;
-        // mGBA handles save states internally
-        return mCoreSaveState(core_, slot, 0);
+        outData.resize(core_->stateSize(core_));
+        return core_->saveState(core_, outData.data());
     }
 
     bool loadState(int slot, const std::vector<uint8_t>& data) {
         if (!core_) return false;
-        return mCoreLoadState(core_, slot, 0);
+        return data.size() == core_->stateSize(core_) && core_->loadState(core_, data.data());
     }
 
     bool saveRam(std::vector<uint8_t>& outData) {
@@ -375,8 +280,8 @@ public:
     void cleanup() {
         if (core_) {
             core_->unloadROM(core_);
+            mCoreConfigDeinit(&core_->config);
             core_->deinit(core_);
-            free(core_);
             core_ = nullptr;
         }
         running_ = false;
@@ -426,6 +331,15 @@ static void releaseCore() {
 
 // JNI Functions
 extern "C" {
+
+JNIEXPORT jint JNICALL
+Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeStep(
+    JNIEnv* env, jobject thiz, jobject screen, jobject audio, jint keys) {
+    if (env->GetDirectBufferCapacity(screen) < 240*160*4 ||
+        env->GetDirectBufferCapacity(audio) < 4096) return -1;
+    return getCore()->step(static_cast<uint32_t*>(env->GetDirectBufferAddress(screen)),
+        static_cast<int16_t*>(env->GetDirectBufferAddress(audio)), keys);
+}
 
 JNIEXPORT jboolean JNICALL
 Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeInitialize(

@@ -203,3 +203,8 @@ target_include_directories(gambatte_jni PRIVATE
     ${ANDROID_NDK}/sysroot/usr/include
     ${ANDROID_NDK}/sysroot/usr/include/jni
 )
+# The local cable uses Gambatte's serial hooks, without libretro network sockets.
+target_compile_definitions(gambatte_static PRIVATE HAVE_NETWORK)
+target_compile_definitions(gambatte_jni PRIVATE HAVE_NETWORK)
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/gambatte/libgambatte/libretro/libretro.cpp
+    PROPERTIES COMPILE_OPTIONS "-UHAVE_NETWORK")

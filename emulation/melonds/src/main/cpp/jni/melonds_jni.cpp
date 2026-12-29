@@ -4,6 +4,10 @@
  */
 
 #include <jni.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <android/log.h>
 #include <android/asset_manager.h>
 #include <android/asset_manager_jni.h>
@@ -137,31 +141,11 @@ public:
             return false;
         }
 
-        // Initialize GPU
-        if (!GPU::Init()) {
-            LOGE("Failed to initialize GPU");
-            return false;
-        }
-
-        // Set up software renderer
-        GPU::Renderer = 0; // Software renderer
-        GPU::RenderSettings settings;
+        // NDS owns GPU and SPU. SetRenderSettings allocates both framebuffers.
+        GPU::InitRenderer(0);
+        GPU::RenderSettings settings{};
         settings.Soft_Threaded = false;
-        GPU::SetRenderSettings(GPU::Renderer, settings);
-
-        // Initialize SPU
-        SPU::Init();
-
-        // Allocate framebuffers (256x192 each screen)
-        topFramebuffer_.resize(256 * 192);
-        bottomFramebuffer_.resize(256 * 192);
-
-        // Point melonDS framebuffers to our buffers
-        GPU::Framebuffer[0][0] = topFramebuffer_.data();
-        GPU::Framebuffer[0][1] = topFramebuffer_.data();
-        GPU::Framebuffer[1][0] = bottomFramebuffer_.data();
-        GPU::Framebuffer[1][1] = bottomFramebuffer_.data();
-        GPU::FrontBuffer = 0;
+        GPU::SetRenderSettings(0, settings);
 
         initialized_ = true;
         LOGI("melonDS initialized successfully");
@@ -171,30 +155,19 @@ public:
     bool loadGame(const std::string& path) {
         if (!initialized_) return false;
 
-        // Read ROM file using Android AssetManager
-        AAsset* asset = AAssetManager_open(assetManager_, path.c_str(), AASSET_MODE_BUFFER);
-        if (!asset) {
-            LOGE("Failed to open ROM: %s", path.c_str());
+        int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        if (fd < 0) return false;
+        struct stat st{};
+        if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 512 || st.st_size > 536870912) {
+            close(fd);
             return false;
         }
-
-        off_t size = AAsset_getLength(asset);
-        const void* buffer = AAsset_getBuffer(asset);
-
-        // Load cartridge
-        bool result = NDS::LoadCart(static_cast<const u8*>(buffer), static_cast<u32>(size), nullptr, 0);
-
-        AAsset_close(asset);
-
-        if (result) {
-            NDS::Reset();
-            NDS::Start();
-            LOGI("Game loaded successfully: %s", path.c_str());
-        } else {
-            LOGE("Failed to load game: %s", path.c_str());
-        }
-
-        return result;
+        void* data = mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+        close(fd);
+        if (data == MAP_FAILED) return false;
+        bool ok = loadGameFromMemory(static_cast<const uint8_t*>(data), st.st_size);
+        munmap(data, st.st_size);
+        return ok;
     }
 
     bool loadGameFromMemory(const uint8_t* data, size_t size) {
@@ -204,6 +177,7 @@ public:
 
         if (result) {
             NDS::Reset();
+            NDS::SetupDirectBoot("game.nds");
             NDS::Start();
             LOGI("Game loaded from memory successfully");
         } else {
@@ -295,7 +269,7 @@ public:
         if (buttons & (1 << 10)) dsButtons |= BTN_X;       // X
         if (buttons & (1 << 11)) dsButtons |= BTN_Y;       // Y
 
-        NDS::KeyInput = dsButtons;
+        NDS::SetKeyMask(~dsButtons);
     }
 
     void setCoreOption(const std::string& key, const std::string& value) {
@@ -334,6 +308,7 @@ public:
         if (initialized_) {
             NDS::Stop();
             NDS::Reset();
+            NDS::SetupDirectBoot("game.nds");
             NDS::Start();
         }
     }
@@ -375,7 +350,7 @@ public:
         int dstHeight = height > 0 ? height : srcHeight;
 
         // Top screen
-        u32* topSrc = GPU::Framebuffer[0][GPU::FrontBuffer];
+        u32* topSrc = GPU::Framebuffer[GPU::FrontBuffer][0];
         if (topSrc) {
             for (int y = 0; y < dstHeight && y < srcHeight; ++y) {
                 for (int x = 0; x < dstWidth && x < srcWidth; ++x) {
@@ -391,7 +366,7 @@ public:
         }
 
         // Bottom screen
-        u32* bottomSrc = GPU::Framebuffer[1][GPU::FrontBuffer];
+        u32* bottomSrc = GPU::Framebuffer[GPU::FrontBuffer][1];
         if (bottomSrc) {
             for (int y = 0; y < dstHeight && y < srcHeight; ++y) {
                 for (int x = 0; x < dstWidth && x < srcWidth; ++x) {
@@ -450,8 +425,7 @@ public:
     void cleanup() {
         if (initialized_) {
             NDS::Stop();
-            SPU::DeInit();
-            GPU::DeInit();
+            GPU::DeInitRenderer();
             NDS::DeInit();
             initialized_ = false;
         }
@@ -503,6 +477,13 @@ static void releaseCore() {
 
 // JNI Functions
 extern "C" {
+
+JNIEXPORT jint JNICALL
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeAudio(
+    JNIEnv* env, jobject thiz, jobject audio) {
+    if (env->GetDirectBufferCapacity(audio) < 4096) return -1;
+    return SPU::ReadOutput(static_cast<s16*>(env->GetDirectBufferAddress(audio)), 1024);
+}
 
 JNIEXPORT jboolean JNICALL
 Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeInitialize(
@@ -629,6 +610,9 @@ Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeSetInput(
 
     MelonDSCore* core = getCore();
     core->setInput(player, static_cast<uint32_t>(buttons));
+    if (touchPressure > 0 && touchX >= 0 && touchX < 256 && touchY >= 0 && touchY < 192)
+        NDS::TouchScreen(touchX, touchY);
+    else NDS::ReleaseScreen();
 }
 
 JNIEXPORT void JNICALL
@@ -719,7 +703,9 @@ Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeGetFrames(
     uint8_t* topPixels = static_cast<uint8_t*>(env->GetDirectBufferAddress(topBuffer));
     uint8_t* bottomPixels = static_cast<uint8_t*>(env->GetDirectBufferAddress(bottomBuffer));
 
-    if (topPixels && bottomPixels) {
+    if (topPixels && bottomPixels && width == 256 && height == 192 &&
+        env->GetDirectBufferCapacity(topBuffer) >= 196608 &&
+        env->GetDirectBufferCapacity(bottomBuffer) >= 196608) {
         core->getFrame(topPixels, bottomPixels, width, height);
     }
 }

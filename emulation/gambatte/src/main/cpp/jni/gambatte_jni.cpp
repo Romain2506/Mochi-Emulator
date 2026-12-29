@@ -12,6 +12,7 @@
 #include <memory>
 #include <mutex>
 #include <cstdint>
+#include <cstring>
 
 #include "gambatte.h"
 
@@ -83,20 +84,22 @@ public:
             fclose(file);
 
             int result = gb_->load(buffer.data(), buffer.size());
-            return result >= 0;
+            return result == 0;
         }
 
         off_t size = AAsset_getLength(asset);
         const void* buffer = AAsset_getBuffer(asset);
         int result = gb_->load(buffer, static_cast<unsigned>(size));
         AAsset_close(asset);
-        return result >= 0;
+        return result == 0;
     }
 
     bool loadGameFromMemory(const uint8_t* data, size_t size) {
         if (!gb_) return false;
+        if (size < 0x150 || size > 8388608) return false;
         int result = gb_->load(data, static_cast<unsigned>(size));
-        return result >= 0;
+        if (result == 0) palette(*gb_);
+        return result == 0;
     }
 
     void start() {
@@ -145,8 +148,8 @@ public:
 
     bool loadRam(const std::vector<uint8_t>& data) {
         if (!gb_ || !gb_->isLoaded()) return false;
-        // Gambatte loads SRAM automatically from save directory
-        // This would need custom implementation for memory loading
+        if (!gb_ || !gb_->isLoaded() || !gb_->savedata_ptr() || data.size() != gb_->savedata_size()) return false;
+        memcpy(gb_->savedata_ptr(), data.data(), data.size());
         return true;
     }
 
@@ -217,28 +220,104 @@ public:
         // Step back using saved states
     }
 
-    void getFrame(uint8_t* buffer, int width, int height) {
-        if (!gb_ || !gb_->isLoaded() || !buffer) return;
+    // Each endpoint represents the serial port of one cartridge. Both CPUs
+    // advance in small alternating slices on the same emulation thread.
+    struct Port : gambatte::SerialIO {
+        Port* peer = nullptr;
+        bool ready = false, pending = false, fast = false;
+        unsigned char outgoing = 255, incoming = 255;
+        bool check(unsigned char out, unsigned char& in, bool& fastCgb) override {
+            ready = true;
+            outgoing = out;
+            if (!pending) return false;
+            in = incoming;
+            fastCgb = fast;
+            ready = pending = false;
+            return true;
+        }
+        unsigned char send(unsigned char data, bool fastCgb) override {
+            if (!peer || !peer->ready || peer->pending) return 255;
+            peer->incoming = data;
+            peer->pending = true;
+            peer->fast = fastCgb;
+            return peer->outgoing;
+        }
+    };
+    Port ports[2];
+    JNIInputGetter secondPad;
+    std::unique_ptr<gambatte::GB> second;
+    uint16_t screen[2][160 * 144] = {};
+    gambatte::uint_least32_t sound[4200] = {};
+    int left = 0, right = 0, phase = 0;
 
-        // Gambatte uses RGB565 (16-bit) format when VIDEO_RGB565 is defined
-        // Convert to RGBA8888 for Android
-        const int pitch = width;
-        std::vector<uint16_t> videoBuffer(width * height);
-        unsigned samples = 0;
-        std::vector<gambatte::uint_least32_t> soundBuffer(4096);
-
-        gb_->runFor(videoBuffer.data(), pitch, soundBuffer.data(), soundBuffer.size(), samples);
-
-        // Convert RGB565 to RGBA8888
-        for (int y = 0; y < height && y < 144; ++y) {
-            for (int x = 0; x < width && x < 160; ++x) {
-                uint16_t pixel = videoBuffer[y * pitch + x];
-                int idx = (y * width + x) * 4;
-                buffer[idx] = ((pixel >> 11) & 0x1F) << 3;        // R (5 bits -> 8 bits)
-                buffer[idx + 1] = ((pixel >> 5) & 0x3F) << 2;     // G (6 bits -> 8 bits)
-                buffer[idx + 2] = (pixel & 0x1F) << 3;            // B (5 bits -> 8 bits)
-                buffer[idx + 3] = 0xFF;                           // A
+    static void palette(gambatte::GB& gb) {
+        for (int p = 0; p < 3; p++) {
+            for (int i = 0; i < 4; i++) {
+                unsigned lum = (3 - i) * 31 / 3;
+                gb.setDmgPaletteColor(p, i, gb.gbcToRgb32(lum * 0x421));
             }
+        }
+    }
+
+    bool link(const uint8_t* data, int length) {
+        if (!isGameLoaded() || length < 0x150 || length > 8388608) return false;
+        second = std::make_unique<gambatte::GB>();
+        second->setInputGetter(&secondPad);
+        if (second->load(data, length) != 0) { second.reset(); return false; }
+        palette(*second);
+        ports[0].peer = &ports[1];
+        ports[1].peer = &ports[0];
+        gb_->setSerialIO(&ports[0]);
+        second->setSerialIO(&ports[1]);
+        return true;
+    }
+
+    int step(uint16_t* video, int16_t* pcm, int keys, int keys2) {
+        if (!isGameLoaded()) return -1;
+        inputGetter_->setButtons(keys);
+        secondPad.setButtons(keys2);
+        unsigned elapsed[2] = {};
+        bool done[2] = {false, !second};
+        int frames = 0;
+        // Gambatte generates stereo at 2^21 Hz. Integrate 64 samples per
+        // output pair and retain the fractional group across video frames.
+        for (int guard = 0; guard < 1400 && !(done[0] && done[1]); ++guard) {
+            int i = done[0] || (!done[1] && elapsed[1] < elapsed[0]) ? 1 : 0;
+            unsigned samples = second ? 96 : 2064;
+            auto& gb = i ? *second : *gb_;
+            long frame = gb.runFor(screen[i], 160, sound, 4200, samples);
+            if (samples > 4200) return -1;
+            elapsed[i] += samples;
+            if (!i && pcm) {
+                for (unsigned j = 0; j < samples; j++) {
+                    left += static_cast<int16_t>(sound[j]);
+                    right += static_cast<int16_t>(sound[j] >> 16);
+                    if (++phase == 64) {
+                        if (frames >= 1024) return -1;
+                        pcm[frames*2] = left / 64;
+                        pcm[frames*2+1] = right / 64;
+                        ++frames;
+                        left = right = phase = 0;
+                    }
+                }
+            }
+            done[i] = frame >= 0 || elapsed[i] >= 37000;
+        }
+        if (!done[0] || !done[1]) return -1;
+        memcpy(video, screen, sizeof(screen[0]) * (second ? 2 : 1));
+        return frames;
+    }
+
+    void getFrame(uint8_t* buffer, int width, int height) {
+        if (!isGameLoaded() || width != 160 || height != 144) return;
+        uint16_t pixels[160 * 144 * 2];
+        step(pixels, nullptr, (*inputGetter_)(), secondPad());
+        for (int i = 0; i < 160 * 144; ++i) {
+            const uint16_t v = pixels[i];
+            buffer[4*i] = (v >> 11) * 255 / 31;
+            buffer[4*i+1] = ((v >> 5) & 63) * 255 / 63;
+            buffer[4*i+2] = (v & 31) * 255 / 31;
+            buffer[4*i+3] = 255;
         }
     }
 
@@ -295,6 +374,27 @@ static void releaseCore() {
 
 // JNI Functions
 extern "C" {
+JNIEXPORT jboolean JNICALL
+Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativeLink(
+    JNIEnv* env, jobject thiz, jbyteArray rom) {
+    auto size = env->GetArrayLength(rom);
+    auto bytes = env->GetByteArrayElements(rom, nullptr);
+    if (!bytes) return JNI_FALSE;
+    bool ok = getCore()->link(reinterpret_cast<uint8_t*>(bytes), size);
+    env->ReleaseByteArrayElements(rom, bytes, JNI_ABORT);
+    return ok;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativeStep(
+    JNIEnv* env, jobject thiz, jobject screen, jobject audio, jint keys, jint keys2) {
+    if (env->GetDirectBufferCapacity(screen) < 160*144*4 ||
+        env->GetDirectBufferCapacity(audio) < 4096) return -1;
+    return getCore()->step(static_cast<uint16_t*>(env->GetDirectBufferAddress(screen)),
+        static_cast<int16_t*>(env->GetDirectBufferAddress(audio)), keys, keys2);
+}
+
+
 
 JNIEXPORT jboolean JNICALL
 Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativeInitialize(
@@ -509,7 +609,7 @@ Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativeGetFrame(
 
     GambatteCore* core = getCore();
     uint8_t* pixels = static_cast<uint8_t*>(env->GetDirectBufferAddress(buffer));
-    if (pixels) {
+    if (pixels && env->GetDirectBufferCapacity(buffer) >= 160*144*4) {
         core->getFrame(pixels, width, height);
     }
 }

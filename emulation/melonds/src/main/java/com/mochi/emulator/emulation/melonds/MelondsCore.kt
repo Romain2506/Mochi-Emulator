@@ -68,6 +68,7 @@ class MelondsCore(
     external fun nativeSetRewind(enabled: Boolean): Unit
     external fun nativeRewindStep(): Unit
     // JNI uses nativeGetFrames with two buffers instead of separate top/bottom
+    external fun nativeAudio(audio: ByteBuffer): Int
     external fun nativeGetFrames(topBuffer: ByteBuffer, bottomBuffer: ByteBuffer, width: Int, height: Int): Unit
     external fun nativeSetCheats(codes: Array<String>, descriptions: Array<String>, enabled: BooleanArray): Unit
     external fun nativeIsRunning(): Boolean
