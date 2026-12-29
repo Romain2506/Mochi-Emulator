@@ -12,12 +12,15 @@
 #include <condition_variable>
 #include <chrono>
 #include <functional>
+#include <vector>
+#include <algorithm>
 
 #define LOG_TAG "MelonDS_Platform"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 
 namespace Platform {
+std::vector<u8> cartridgeSave;
 
 void Init(int argc, char** argv) {
     (void)argc; (void)argv;
@@ -162,8 +165,11 @@ void Sleep(u64 usecs) {
 }
 
 void WriteNDSSave(const u8* savedata, u32 savelen, u32 writeoffset, u32 writelen) {
-    (void)savedata; (void)savelen; (void)writeoffset; (void)writelen;
-    LOGW("Platform::WriteNDSSave called (stub)");
+    if (!savedata || !savelen || savelen > 16777216) return;
+    if (cartridgeSave.size() != savelen || writeoffset > savelen || writelen > savelen - writeoffset)
+        cartridgeSave.assign(savedata, savedata + savelen);
+    else
+        std::copy_n(savedata + writeoffset, writelen, cartridgeSave.begin() + writeoffset);
 }
 
 void WriteGBASave(const u8* savedata, u32 savelen, u32 writeoffset, u32 writelen) {

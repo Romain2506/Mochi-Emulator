@@ -374,6 +374,25 @@ static void releaseCore() {
 
 // JNI Functions
 extern "C" {
+JNIEXPORT jbyteArray JNICALL
+Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativePeerSave(
+    JNIEnv* env, jobject thiz) {
+    auto& gb = getCore()->second;
+    if (!gb || !gb->savedata_ptr() || !gb->savedata_size()) return nullptr;
+    auto bytes = env->NewByteArray(gb->savedata_size());
+    if (bytes) env->SetByteArrayRegion(bytes, 0, gb->savedata_size(), static_cast<jbyte*>(gb->savedata_ptr()));
+    return bytes;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativePeerLoad(
+    JNIEnv* env, jobject thiz, jbyteArray bytes) {
+    auto& gb = getCore()->second;
+    if (!gb || !gb->savedata_ptr() || gb->savedata_size() != env->GetArrayLength(bytes)) return JNI_FALSE;
+    env->GetByteArrayRegion(bytes, 0, gb->savedata_size(), static_cast<jbyte*>(gb->savedata_ptr()));
+    return JNI_TRUE;
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_mochi_emulator_emulation_gambatte_GambatteCore_nativeLink(
     JNIEnv* env, jobject thiz, jbyteArray rom) {

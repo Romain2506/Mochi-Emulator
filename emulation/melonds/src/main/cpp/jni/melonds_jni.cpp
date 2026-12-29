@@ -24,6 +24,7 @@
 #include "NDS.h"
 #include "SPU.h"
 #include "GPU.h"
+namespace Platform { extern std::vector<u8> cartridgeSave; }
 
 // Note: We don't use extern "C" for melonDS headers because they are C++ headers
 // with templates (NonStupidBitField, VRAMTrackingSet in SPU.h) and C++ functions
@@ -242,13 +243,15 @@ public:
     }
 
     bool saveRam(std::vector<uint8_t>& outData) {
-        // Save NDS save data (FLASH/EEPROM/FRAM)
-        // This would need implementation based on cartridge type
+        if (Platform::cartridgeSave.empty()) return false;
+        outData = Platform::cartridgeSave;
         return true;
     }
 
     bool loadRam(const std::vector<uint8_t>& data) {
-        // Load NDS save data
+        if (data.empty() || data.size() > 16777216) return false;
+        Platform::cartridgeSave = data;
+        NDS::LoadSave(data.data(), data.size());
         return true;
     }
 
@@ -427,6 +430,7 @@ public:
             NDS::Stop();
             GPU::DeInitRenderer();
             NDS::DeInit();
+            Platform::cartridgeSave.clear();
             initialized_ = false;
         }
         running_ = false;

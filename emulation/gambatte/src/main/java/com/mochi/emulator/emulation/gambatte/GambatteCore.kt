@@ -71,6 +71,8 @@ class GambatteCore(
     external fun nativeSetFastForward(enabled: Boolean, speed: Float): Unit
     external fun nativeSetRewind(enabled: Boolean): Unit
     external fun nativeRewindStep(): Unit
+    external fun nativePeerSave(): ByteArray?
+    external fun nativePeerLoad(bytes: ByteArray): Boolean
     external fun nativeLink(rom: ByteArray): Boolean
     external fun nativeStep(screen: ByteBuffer, audio: ByteBuffer, keys: Int, keys2: Int): Int
     external fun nativeGetFrame(buffer: ByteBuffer, width: Int, height: Int): Unit
