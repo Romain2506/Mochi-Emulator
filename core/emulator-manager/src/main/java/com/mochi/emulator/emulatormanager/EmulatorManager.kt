@@ -2,12 +2,9 @@ package com.mochi.emulator.emulatormanager
 
 import com.mochi.emulator.common.model.ConsoleType
 import com.mochi.emulator.common.model.ControllerInput
-import com.mochi.emulator.common.model.CoreFeatures
 import com.mochi.emulator.common.model.CoreInfo
 import com.mochi.emulator.common.model.EmulatorConfig
-import com.mochi.emulator.common.model.GameMetadata
 import com.mochi.emulator.database.entity.Game
-import com.mochi.emulator.emulatorapi.EmulatorCallback
 import com.mochi.emulator.emulatorapi.EmulatorCore
 import com.mochi.emulator.emulatorapi.EmulatorFactory
 import com.mochi.emulator.emulatorapi.EmulatorInstanceConfig
@@ -19,7 +16,11 @@ import com.mochi.emulator.emulatorapi.SaveStateInfo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,8 +28,7 @@ import javax.inject.Singleton
 class EmulatorManager @Inject constructor(
     private val factories: List<EmulatorFactory>
 ) {
-    private val activeEmulators = ConcurrentHashMap<Long, EmulatorInstance>()
-    private val coreCache = ConcurrentHashMap<String, EmulatorCore>()
+    private val lifecycle = Mutex()
 
     private val _state = MutableStateFlow<EmulatorState>(EmulatorState.UNINITIALIZED)
     val state: Flow<EmulatorState> = _state.asStateFlow()
@@ -48,119 +48,107 @@ class EmulatorManager @Inject constructor(
     private val _emulationSpeed = MutableStateFlow<Float>(1.0f)
     val emulationSpeed: Flow<Float> = _emulationSpeed.asStateFlow()
 
+    @Volatile
     private var currentInstance: EmulatorInstance? = null
     private var frameCallback: ((FrameData?) -> Unit)? = null
     private var dualFrameCallback: ((Pair<FrameData, FrameData?>?) -> Unit)? = null
-
-    init {
-        // Initialize default factories
-    }
 
     fun getSupportedConsoles(): List<ConsoleType> {
         return factories.flatMap { it.getSupportedConsoles() }.distinct()
     }
 
     fun getCoreInfo(consoleType: ConsoleType): CoreInfo? {
-        return factories.mapNotNull { it.getCoreInfo(consoleType) }.firstOrNull()
+        return factories.firstNotNullOfOrNull { it.getCoreInfo(consoleType) }
     }
 
     fun getAvailableCores(consoleType: ConsoleType): List<CoreInfo> {
         return factories.mapNotNull { it.getCoreInfo(consoleType) }
     }
 
-    suspend fun createInstance(config: EmulatorInstanceConfig): Result<EmulatorInstance> {
-        return try {
+    suspend fun createInstance(config: EmulatorInstanceConfig): Result<EmulatorInstance> =
+        openSession(config, null)
+
+    suspend fun loadGame(game: Game, config: EmulatorConfig): Result<EmulatorInstance> {
+        val console = ConsoleType.entries.firstOrNull {
+            it.id.equals(game.consoleType, ignoreCase = true) ||
+                it.name.equals(game.consoleType, ignoreCase = true)
+        } ?: return Result.failure("Unsupported console: ${game.consoleType}")
+        if (console != config.consoleType) return Result.failure("Game and configuration consoles differ")
+        return openSession(
+            EmulatorInstanceConfig(console, config.coreId, game.filePath, saveDirectory = "", config = config),
+            game,
+        )
+    }
+
+    private suspend fun openSession(
+        config: EmulatorInstanceConfig,
+        game: Game?,
+    ): Result<EmulatorInstance> = lifecycle.withLock {
+        // Each JNI bridge owns a global native core. Never overwrite a live session.
+        if (currentInstance != null) return Result.failure("Stop the active game before opening another")
+        if (config.romPath.isBlank()) return Result.failure("Missing ROM path")
+        try {
             val factory = factories.find { it.getCoreInfo(config.consoleType)?.id == config.coreId }
                 ?: factories.find { config.consoleType in it.getSupportedConsoles() }
-
             val core = factory?.createCore(config.consoleType)
                 ?: return Result.failure("No factory found for console: ${config.consoleType}")
+            try {
+                val init = core.initialize(config.config)
+                if (init is Result.Failure) return init
+                val loaded = core.loadGame(config.romPath, config.consoleType)
+                if (loaded is Result.Failure) return loaded
 
-            val instance = EmulatorInstance(core, config)
-            val initResult = core.initialize(config.config)
-
-            if (initResult.isFailure()) {
-                val errorMsg = (initResult as? Result.Failure)?.error ?: "Unknown error"
-                return Result.failure("Failed to initialize core: $errorMsg")
+                val instance = EmulatorInstance(core, config)
+                currentInstance = instance
+                _currentGame.value = game
+                _state.value = EmulatorState.INITIALIZED
+                Result.success(instance)
+            } finally {
+                if (currentInstance == null) withContext(NonCancellable) { core.release() }
             }
-
-            val loadResult = core.loadGame(config.romPath)
-            if (loadResult.isFailure()) {
-                core.release()
-                val errorMsg = (loadResult as? Result.Failure)?.error ?: "Unknown error"
-                return Result.failure("Failed to load game: $errorMsg")
-            }
-
-            activeEmulators[config.romPath.hashCode().toLong()] = instance
-            currentInstance = instance
-            _state.value = EmulatorState.RUNNING
-
-            Result.success(instance)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: UnsatisfiedLinkError) {
+            Result.failure("Native emulator library unavailable", e)
         } catch (e: Exception) {
             Result.failure("Failed to create emulator instance: ${e.message}", e)
         }
     }
 
-    suspend fun loadGame(game: Game, config: EmulatorConfig): Result<EmulatorInstance> {
-        return createInstance(EmulatorInstanceConfig(
-            consoleType = ConsoleType.valueOf(game.consoleType.uppercase()),
-            coreId = config.coreId,
-            romPath = game.filePath,
-            saveDirectory = "", // TODO: Get from preferences
-            config = config,
-            callback = object : EmulatorCallback {
-                override fun onStateChanged(state: EmulatorState) {
-                    _state.value = state
-                }
+    suspend fun start(): Result<Unit> = transition(EmulatorState.RUNNING) { start() }
 
-                override fun onError(error: String) {
-                    _state.value = EmulatorState.ERROR
-                }
+    suspend fun pause(): Result<Unit> = transition(EmulatorState.PAUSED) { pause() }
 
-                override fun onSaveStateCompleted(slot: Int, success: Boolean) {
-                    // Handle save state completion
-                }
+    suspend fun resume(): Result<Unit> = transition(EmulatorState.RUNNING) { resume() }
 
-                override fun onLoadStateCompleted(slot: Int, success: Boolean) {
-                    // Handle load state completion
-                }
-
-                override fun onScreenshotTaken(data: ByteArray?) {
-                    // Handle screenshot
-                }
-
-                override fun onBatteryLow() {
-                    // Handle battery low
-                }
-
-                override fun onCheatToggled(cheat: com.mochi.emulator.emulatorapi.CheatCode, enabled: Boolean) {
-                    // Handle cheat toggle
-                }
-            }
-        ))
+    private suspend fun transition(
+        target: EmulatorState,
+        action: suspend EmulatorCore.() -> Result<Unit>,
+    ): Result<Unit> = lifecycle.withLock {
+        val core = currentInstance?.core ?: return Result.failure("No active emulator instance")
+        core.action().onSuccess { _state.value = target }
     }
 
-    suspend fun start(): Result<Unit> {
-        return currentInstance?.core?.start() ?: Result.failure("No active emulator instance")
+    suspend fun stop(): Result<Unit> = lifecycle.withLock {
+        val core = currentInstance?.core ?: return Result.failure("No active emulator instance")
+        val stopped = core.stop()
+        if (stopped is Result.Failure) return stopped
+        withContext(NonCancellable) {
+            core.release().onSuccess { clearSession(EmulatorState.STOPPED) }
+                .onFailure { _, _ -> _state.value = EmulatorState.ERROR }
+        }
     }
 
-    suspend fun pause(): Result<Unit> {
-        return currentInstance?.core?.pause() ?: Result.failure("No active emulator instance")
-    }
-
-    suspend fun resume(): Result<Unit> {
-        return currentInstance?.core?.resume() ?: Result.failure("No active emulator instance")
-    }
-
-    suspend fun stop(): Result<Unit> {
-        val result = currentInstance?.core?.stop() ?: Result.failure("No active emulator instance")
+    private fun clearSession(state: EmulatorState) {
         currentInstance = null
-        _state.value = EmulatorState.STOPPED
         _currentGame.value = null
         _currentFrame.value = null
         _currentFrames.value = null
-        return result
+        _currentFps.value = 0
+        _emulationSpeed.value = 1f
+        _state.value = state
     }
+
 
     suspend fun saveState(slot: Int, name: String? = null): Result<SaveStateData> {
         return currentInstance?.core?.saveState(slot, name) ?: Result.failure("No active emulator instance")
@@ -271,12 +259,13 @@ class EmulatorManager @Inject constructor(
 
     fun isPaused(): Boolean = _state.value == EmulatorState.PAUSED
 
-    suspend fun releaseAll() {
-        activeEmulators.values.forEach { it.core.release() }
-        activeEmulators.clear()
-        coreCache.clear()
-        currentInstance = null
-        _state.value = EmulatorState.UNINITIALIZED
+    suspend fun releaseAll() = lifecycle.withLock {
+        withContext(NonCancellable) {
+            currentInstance?.core?.release()?.getOrThrow()
+            clearSession(EmulatorState.UNINITIALIZED)
+            frameCallback = null
+            dualFrameCallback = null
+        }
     }
 
     data class EmulatorInstance(
