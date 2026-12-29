@@ -34,7 +34,7 @@ import kotlin.math.min
 
 @Composable
 internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Float, vibrate: Boolean,
-    showFps: Boolean, onStarted: () -> Unit, onFailure: () -> Unit, onExit: () -> Unit) {
+    showFps: Boolean, cable: Cable?, onDisconnect: () -> Unit, onStarted: () -> Unit, onFailure: () -> Unit, onExit: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var paused by remember { mutableStateOf(false) }
@@ -42,9 +42,10 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     var ready by remember { mutableStateOf(false) }
     var fps by remember { mutableIntStateOf(0) }
     val session = remember {
-        Playback(context.applicationContext, game, peer) { event ->
+        Playback(context.applicationContext, game, peer, cable) { event ->
             val message = when (event) {
                 Event.STARTED -> { ready = true; onStarted(); null }
+                Event.DISCONNECTED -> { onDisconnect(); null }
                 Event.ERROR -> { onFailure(); null }
                 Event.SAVED -> t("Partie sauvegardée", "State saved")
                 Event.RESTORED -> t("Partie restaurée", "State loaded")
@@ -81,7 +82,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
             IconButton(onClick = onExit) { Icon(Icons.Default.Close, t.close, tint = Color.White) }
             Text(if (showFps) "$fps FPS" else game.title, Modifier.weight(1f), color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (peer == null && !session.ds) {
+            if (peer == null && cable == null && !session.ds) {
                 IconButton(enabled = ready, onClick = { session.command = Command.SAVE }) {
                     Icon(Icons.Default.Save, t("Sauvegarder", "Save"), tint = Color.White)
                 }

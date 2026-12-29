@@ -139,15 +139,22 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
 
 @Composable
 internal fun PairDialog(t: Labels, choices: List<Cartridge>, first: Cartridge?,
+    remote: Boolean, onRemote: () -> Unit,
     onDismiss: () -> Unit, onPick: (Cartridge) -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text(t.multiplayer) }, text = {
         Column {
-            Text(t("Câble Link local sur un seul appareil. Choisis deux jeux GB ou GBC compatibles, ou deux fois le même.",
+            TextButton(onClick = onRemote) {
+                Text(if (remote) t("Sur ce téléphone", "On one device")
+                    else t("Deux téléphones · GB / GBC / GBA", "Two devices · GB / GBC / GBA"))
+            }
+            if (remote) Text(t("Bluetooth ou réseau direct. Choisis ton jeu.", "Bluetooth or direct network. Choose your game."))
+            else Text(t("Câble Link local sur un seul appareil. Choisis deux jeux GB ou GBC compatibles, ou deux fois le même.",
                 "Local Link Cable on this device. Choose two compatible GB or GBC games, or the same game twice."))
             Spacer(Modifier.height(12.dp))
-            if (choices.isEmpty()) Text(t("Importe d’abord un jeu GB ou GBC.", "Import a GB or GBC game first."))
+            if (remote && choices.isEmpty()) Text(t("Importe un jeu GB, GBC ou GBA.", "Import a GB, GBC or GBA game."))
+            else if (choices.isEmpty()) Text(t("Importe d’abord un jeu GB ou GBC.", "Import a GB or GBC game first."))
             else {
-                Text(if (first == null) t("Joueur 1", "Player 1")
+                if (!remote) Text(if (first == null) t("Joueur 1", "Player 1")
                     else t("Joueur 2", "Player 2") + " · " + first.title, fontWeight = FontWeight.Bold)
                 LazyColumn(Modifier.heightIn(max = 280.dp)) {
                     items(choices) { game ->

@@ -58,6 +58,10 @@ private fun Mochi(library: RomLibrary) {
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var active by remember { mutableStateOf<Pair<Cartridge, Cartridge?>?>(null) }
+    var cable by remember { mutableStateOf<Cable?>(null) }
+    var remote by remember { mutableStateOf(false) }
+    var lobby by remember { mutableStateOf<Cartridge?>(null) }
+    var disconnected by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
     var first by remember { mutableStateOf<Cartridge?>(null) }
     val scope = rememberCoroutineScope()
@@ -96,7 +100,7 @@ private fun Mochi(library: RomLibrary) {
         pairing = false
         active = game to peer
     }
-    fun leave() { active = null; change++ }
+    fun leave() { active = null; cable = null; change++ }
 
     MochiTheme(darkTheme = dark, themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
         val session = active
@@ -104,7 +108,8 @@ private fun Mochi(library: RomLibrary) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 when {
                     session != null -> key(session) {
-                        GamePlayer(session.first, session.second, t, volume, haptics, stats,
+                        GamePlayer(session.first, session.second, t, volume, haptics, stats, cable,
+                            onDisconnect = { leave(); disconnected = true },
                             onStarted = {
                                 prefs.edit().putLong("played-" + session.first.id, System.currentTimeMillis()).apply()
                             },
@@ -127,12 +132,30 @@ private fun Mochi(library: RomLibrary) {
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onFavorite = { prefs.edit().putBoolean("star-" + it.id, !it.favorite).apply(); change++ },
                         onPlay = { launch(it, null) },
-                        onLink = { pairing = true })
+                        onLink = { remote = false; pairing = true })
                 }
                 if (pairing) {
-                    PairDialog(t, games.filter { it.linkable }, first,
+                    PairDialog(t, games.filter { it.linkable || (remote && it.type == "gba") }, first,
+                        remote = remote, onRemote = { remote = !remote; first = null },
                         onDismiss = { pairing = false; first = null },
-                        onPick = { game -> first?.let { launch(it, game) } ?: run { first = game } })
+                        onPick = { game ->
+                            if (remote) { pairing = false; lobby = game }
+                            else first?.let { launch(it, game) } ?: run { first = game }
+                        })
+                }
+                lobby?.let { game ->
+                    Lobby(t, game, { lobby = null }) {
+                        cable = it
+                        lobby = null
+                        launch(game, null)
+                    }
+                }
+                if (disconnected) {
+                    AlertDialog(onDismissRequest = { disconnected = false },
+                        title = { Text(t("Partenaire déconnecté", "Partner disconnected")) },
+                        text = { Text(t("La liaison a été interrompue. Vérifie la dernière sauvegarde du jeu.",
+                            "Link interrupted. Check your last in-game save.")) },
+                        confirmButton = { TextButton(onClick = { disconnected = false }) { Text(t.close) } })
                 }
                 if (failed) {
                     AlertDialog(onDismissRequest = { failed = false },

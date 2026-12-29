@@ -24,13 +24,14 @@ import java.util.concurrent.atomic.AtomicIntegerArray
 import java.util.concurrent.atomic.AtomicReferenceArray
 import java.util.concurrent.locks.LockSupport
 
-internal enum class Event { STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
+internal enum class Event { DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
 internal enum class Command { SAVE, RESTORE }
 
 internal class Playback(
     private val context: Context,
     val game: Cartridge,
     val peer: Cartridge?,
+    private val cable: Cable?,
     private val notify: (Event) -> Unit,
 ) {
     companion object {
@@ -190,6 +191,7 @@ internal class Playback(
         var savedAt = last
         try {
             while (!closed) {
+                if (cable != null && !cable.connected) { signal(Event.DISCONNECTED); break }
                 processCommand()
                 if (paused || background || displays.get(0) == null) {
                     if (!waiting) {
@@ -210,7 +212,10 @@ internal class Playback(
                 lower.clear()
                 sound.clear()
                 val keys = pads.get(0)
-                val count = gb?.nativeStep(pixels, sound, keys, pads.get(1))
+                val count = if (cable != null) {
+                    gb?.nativeCableStep(pixels, sound, keys, cable)
+                        ?: requireNotNull(gba).nativeCableStep(pixels, sound, keys, cable, cable.host)
+                } else gb?.nativeStep(pixels, sound, keys, pads.get(1))
                     ?: gba?.nativeStep(pixels, sound, keys)
                     ?: requireNotNull(nds).run {
                         val pen = stylus
@@ -260,6 +265,7 @@ internal class Playback(
         } catch (_: LinkageError) {
             signal(Event.ERROR)
         } finally {
+            cable?.close()
             try {
                 gb?.nativeRelease()
                 gba?.nativeRelease()
@@ -269,5 +275,5 @@ internal class Playback(
     }
 
     fun clearInput() { pads.set(0, 0); pads.set(1, 0); stylus = -1 }
-    fun close() { closed = true; clearInput() }
+    fun close() { closed = true; cable?.close(); clearInput() }
 }

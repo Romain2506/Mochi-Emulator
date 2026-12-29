@@ -92,6 +92,58 @@ class CartridgeTest {
         }
     }
 
+    @Test fun encryptedCableAndGbaSerialPort() {
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val offer = java.util.concurrent.ArrayBlockingQueue<String>(1)
+        val server = Connection()
+        val client = Connection()
+        val gba = MgbaCore(context)
+        try {
+            val listener = executor.submit<Cable> { server.direct(true, "", null) { offer.add(it) } }
+            val code = requireNotNull(offer.poll(15, java.util.concurrent.TimeUnit.SECONDS))
+            val guest = client.direct(true, "127.0.0.1", code) { error("Unexpected invitation") }
+            val host = listener.get(10, java.util.concurrent.TimeUnit.SECONDS)
+            fun respond(value: Int) = executor.submit<Int> {
+                var received = -1
+                while (received < 0 && guest.connected && !Thread.currentThread().isInterrupted) {
+                    received = guest.answer(value)
+                    if (received < 0) Thread.sleep(1)
+                }
+                received
+            }
+            val reply = respond(0xaa55)
+            assertEquals(0xaa55, host.exchange(0x55aa))
+            assertEquals(0x55aa, reply.get(3, java.util.concurrent.TimeUnit.SECONDS))
+
+            // ARM code selects SIO multiplayer, writes 0x37 to SIOMLT_SEND and starts a transfer.
+            val rom = ByteBuffer.allocate(32768).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            rom.putInt(0, 0xea00002e.toInt())
+            rom.put(0xb2, 0x96.toByte())
+            rom.put(0xbd, (-0x19 - 0x96).toByte())
+            rom.position(0xc0)
+            for (op in longArrayOf(
+                0xe3a00301, 0xe2800c01, // r0 = 0x04000100
+                0xe3a01000, 0xe1c018b4, // RCNT = 0
+                0xe3a01a02, 0xe1c012b8, // SIOCNT = 0x2000
+                0xe3a01037, 0xe1c012ba, // SIOMLT_SEND = 0x37
+                0xe3a01a02, 0xe3811080, 0xe1c012b8, 0xeafffffe
+            )) rom.putInt(op.toInt())
+            assertTrue(gba.nativeInitialize(context.assets))
+            assertTrue(gba.nativeLoadGameFromBytes(rom.array(), "Serial.gba", 0))
+            gba.nativeStart()
+            val second = respond(0x42)
+            repeat(8) { assertTrue(gba.nativeCableStep(screen, audio, 0, host, true) >= 0) }
+            assertEquals(0x37, second.get(3, java.util.concurrent.TimeUnit.SECONDS))
+            guest.close()
+            assertEquals(-1, host.exchange(1))
+        } finally {
+            client.close()
+            server.close()
+            gba.nativeRelease()
+            executor.shutdownNow()
+        }
+    }
+
     @Test fun advanceFrames() {
         val gba = MgbaCore(context)
         val rom = ByteArray(32768)
