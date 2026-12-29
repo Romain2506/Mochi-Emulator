@@ -32,11 +32,17 @@ internal object RomFormat {
                 require(byte(0xb2) == 0x96 && (sum and 255) == byte(0xbd))
             }
             "nds" -> {
-                require(length >= 0x4000 && byte(0x14) <= 12)
+                require(length >= 0x4000 && header.size >= 512 && byte(0x14) <= 12)
+                if (byte(0x12) and 2 != 0) {
+                    for (offset in listOf(0x1c0, 0x1d0)) {
+                        require(word(offset) + word(offset + 12) <= length)
+                    }
+                }
+                if (word(0x20) in 0x4000L..0x7fffL) require(word(0x20) + 2048 <= length)
                 for (offset in listOf(0x20, 0x30)) {
                     val start = word(offset)
                     val size = word(offset + 12)
-                    require(start >= 512 && size in 1..33554432L && start + size <= length)
+                    require(start >= 512 && size in 1..33554432L && start + ((size + 3) and -4L) <= length)
                 }
             }
         }

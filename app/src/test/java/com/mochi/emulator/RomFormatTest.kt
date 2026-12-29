@@ -20,6 +20,10 @@ class RomFormatTest {
             header[i + 12] = 4
         }
         RomFormat.validate("nds", header, 16384)
+        header[0x12] = 2
+        header[0x1cf] = -1
+        assertThrows(IllegalArgumentException::class.java) { RomFormat.validate("nds", header, 16384) }
+        header[0x12] = 0
         header[0x33] = -1
         assertThrows(IllegalArgumentException::class.java) { RomFormat.validate("nds", header, 16384) }
     }

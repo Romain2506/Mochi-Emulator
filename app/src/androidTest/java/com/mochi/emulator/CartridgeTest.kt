@@ -88,6 +88,26 @@ class CartridgeTest {
             ds.nativeWifi(online, context.noBackupFilesDir.path, 4567)
             try {
                 assertTrue(ds.nativeInitialize(context.assets, "", ""))
+                val rom = ByteBuffer.allocate(65536).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                for (i in 0..1) {
+                    val header = 0x20 + i * 16
+                    val offset = 0x200 + i * 0x200
+                    val ram = if (i == 0) 0x02000000 else 0x03800000
+                    rom.putInt(header, offset)
+                    rom.putInt(header + 4, ram)
+                    rom.putInt(header + 8, ram)
+                    rom.putInt(header + 12, 4)
+                    rom.putInt(offset, 0xeafffffe.toInt())
+                }
+                RomFormat.validate("nds", rom.array(), 65536)
+                assertTrue(ds.nativeLoadGameFromBytes(rom.array(), "Probe.nds"))
+                ds.nativeStart()
+                val upper = ByteBuffer.allocateDirect(256 * 192 * 4)
+                val lower = ByteBuffer.allocateDirect(upper.capacity())
+                repeat(3) {
+                    ds.nativeGetFrames(upper, lower, 256, 192)
+                    assertTrue(ds.nativeAudio(audio) in 0..1024)
+                }
             } finally { ds.nativeRelease() }
         }
     }

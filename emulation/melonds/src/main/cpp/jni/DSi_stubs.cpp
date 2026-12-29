@@ -1,5 +1,5 @@
 /*
- * Minimal DSi and ARMJIT stub implementations for melonDS Android build
+ * Minimal DSi stub implementations for melonDS Android build
  * Provides empty implementations for functions referenced by core files
  * Header files for excluded DSi peripherals are still available via include path,
  * but their .cpp implementations are excluded from build. We provide stub implementations here.
@@ -9,8 +9,6 @@
 #include "DSi_Camera.h"
 #include "DSi_NDMA.h"
 #include "DSi_NAND.h"
-#include "ARMJIT.h"
-#include "ARMJIT_Memory.h"
 #include "ARM.h"
 #include "Wifi.h"
 #include "types.h"
@@ -185,89 +183,6 @@ void DSi_NDMA::Start() { LOGW("DSi_NDMA::Start stub"); }
 void DSi_NDMA::Run() { LOGW("DSi_NDMA::Run stub"); }
 void DSi_NDMA::Run9() { LOGW("DSi_NDMA::Run9 stub"); }
 void DSi_NDMA::Run7() { LOGW("DSi_NDMA::Run7 stub"); }
-
-// ARMJIT stubs (for JIT_ENABLED=0 builds where these are still referenced)
-namespace ARMJIT {
-void Init() { LOGW("ARMJIT::Init stub"); }
-void DeInit() { LOGW("ARMJIT::DeInit stub"); }
-void Reset() { LOGW("ARMJIT::Reset stub"); }
-void CheckAndInvalidateWVRAM(int param) { (void)param; LOGW("ARMJIT::CheckAndInvalidateWVRAM stub"); }
-void CheckAndInvalidateITCM() { LOGW("ARMJIT::CheckAndInvalidateITCM stub"); }
-void InvalidateByAddr(u32 addr) { (void)addr; LOGW("ARMJIT::InvalidateByAddr stub"); }
-bool SetupExecutableRegion(u32 num, u32 blockAddr, u64*& entry, u32& start, u32& size) {
-    (void)num; (void)blockAddr; (void)entry; (void)start; (void)size;
-    LOGW("ARMJIT::SetupExecutableRegion stub");
-    return false;
-}
-JitBlockEntry LookUpBlock(u32 num, u64* entries, u32 offset, u32 addr) {
-    (void)num; (void)entries; (void)offset; (void)addr;
-    LOGW("ARMJIT::LookUpBlock stub");
-    return nullptr;
-}
-void JitEnableWrite() { LOGW("ARMJIT::JitEnableWrite stub"); }
-void JitEnableExecute() { LOGW("ARMJIT::JitEnableExecute stub"); }
-void CompileBlock(ARM* cpu) { (void)cpu; LOGW("ARMJIT::CompileBlock stub"); }
-void ResetBlockCache() { LOGW("ARMJIT::ResetBlockCache stub"); }
-
-template<u32 num, int region>
-void CheckAndInvalidate(u32 addr) {
-    (void)addr;
-    LOGW("ARMJIT::CheckAndInvalidate<%u,%d> stub", num, region);
-}
-
-// Explicit template instantiations for the ones referenced by DSi.cpp and NDS.cpp
-template void CheckAndInvalidate<0u, 1>(u32 addr);
-template void CheckAndInvalidate<1u, 4>(u32 addr);
-template void CheckAndInvalidate<0u, 15>(u32 addr);
-template void CheckAndInvalidate<0u, 16>(u32 addr);
-template void CheckAndInvalidate<0u, 17>(u32 addr);
-template void CheckAndInvalidate<1u, 15>(u32 addr);
-template void CheckAndInvalidate<1u, 16>(u32 addr);
-template void CheckAndInvalidate<1u, 17>(u32 addr);
-template void CheckAndInvalidate<0u, 7>(u32 addr);
-// Additional instantiations referenced by NDS.cpp ARM9/ARM7 write functions
-template void CheckAndInvalidate<0u, 5>(u32 addr);
-template void CheckAndInvalidate<1u, 5>(u32 addr);
-template void CheckAndInvalidate<1u, 9>(u32 addr);
-template void CheckAndInvalidate<1u, 12>(u32 addr);
-// Missing instantiation for ARM9 region 4 (referenced by DSi.cpp and NDS.cpp)
-template void CheckAndInvalidate<0u, 4>(u32 addr);
-} // namespace ARMJIT
-
-// ARM_Dispatch is an extern "C" function, not in ARMJIT namespace
-extern "C" void ARM_Dispatch(ARM* cpu, ARMJIT::JitBlockEntry entry) {
-    (void)cpu; (void)entry;
-    LOGW("ARM_Dispatch stub");
-}
-
-namespace ARMJIT_Memory {
-void Init() { LOGW("ARMJIT_Memory::Init stub"); }
-void DeInit() { LOGW("ARMJIT_Memory::DeInit stub"); }
-void Reset() { LOGW("ARMJIT_Memory::Reset stub"); }
-void RemapDTCM(u32 oldBase, u32 newBase) {
-    (void)oldBase; (void)newBase;
-    LOGW("ARMJIT_Memory::RemapDTCM stub");
-}
-void RemapSWRAM() { LOGW("ARMJIT_Memory::RemapSWRAM stub"); }
-void RemapNWRAM(int num) { (void)num; LOGW("ARMJIT_Memory::RemapNWRAM stub"); }
-int ClassifyAddress9(u32 addr) { (void)addr; LOGW("ARMJIT_Memory::ClassifyAddress9 stub"); return 0; }
-int ClassifyAddress7(u32 addr) { (void)addr; LOGW("ARMJIT_Memory::ClassifyAddress7 stub"); return 0; }
-bool GetMirrorLocation(int region, u32 num, u32 addr, u32& memoryOffset, u32& mirrorStart, u32& mirrorSize) {
-    (void)region; (void)num; (void)addr; (void)memoryOffset; (void)mirrorStart; (void)mirrorSize;
-    LOGW("ARMJIT_Memory::GetMirrorLocation stub");
-    return false;
-}
-u32 LocaliseAddress(int region, u32 num, u32 addr) { (void)region; (void)num; (void)addr; LOGW("ARMJIT_Memory::LocaliseAddress stub"); return 0; }
-bool IsFastmemCompatible(int region) { (void)region; LOGW("ARMJIT_Memory::IsFastmemCompatible stub"); return false; }
-void SetCodeProtection(int region, u32 offset, bool protect) { (void)region; (void)offset; (void)protect; LOGW("ARMJIT_Memory::SetCodeProtection stub"); }
-void* GetFuncForAddr(ARM* cpu, u32 addr, bool store, int size) {
-    (void)cpu; (void)addr; (void)store; (void)size;
-    LOGW("ARMJIT_Memory::GetFuncForAddr stub");
-    return nullptr;
-}
-} // namespace ARMJIT_Memory
-
-
 
 // DSi_BPTWL stubs (referenced by DSi.cpp)
 namespace DSi_BPTWL {
