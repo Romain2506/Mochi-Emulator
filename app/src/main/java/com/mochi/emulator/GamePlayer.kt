@@ -165,7 +165,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                     if (speed) Text("×2", Modifier.padding(start = 4.dp), color = Color(0xffffad95))
                 }
                 Row(Modifier.weight(1f)) {
-                    if (offline && pad.save) Shortcut(Icons.Default.Save, t("Sauver", "Save"), ready) { session.submit(Command.SAVE) }
+                    if (offline && pad.save) Shortcut(Icons.Default.Save, t("Sauver", "Save"), ready) { session.submit(Command.Slot(session.activeSlot, false)) }
                     if (pad.pause) Shortcut(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
                         if (paused) t("Reprendre", "Resume") else "Pause", ready) { togglePause() }
                 }

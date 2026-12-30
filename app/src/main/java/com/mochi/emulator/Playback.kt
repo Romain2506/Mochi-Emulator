@@ -1,6 +1,8 @@
 package com.mochi.emulator
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Paint
@@ -27,8 +29,6 @@ import java.util.concurrent.locks.LockSupport
 
 internal enum class Event { EXPORTED, IMPORTED, CAPTURED, CHEATS, CHEATS_BLOCKED, WFC_BLOCKED, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
 internal sealed interface Command {
-    data object SAVE : Command
-    data object RESTORE : Command
     data class Screenshot(val uri: Uri? = null) : Command
     data class Export(val uri: Uri?) : Command
     data class Import(val uri: Uri) : Command
@@ -70,6 +70,7 @@ internal class Playback(
     @Volatile var turbo = false
     private val commands = java.util.concurrent.ArrayBlockingQueue<Command>(4)
     fun submit(cmd: Command) {
+        if (cmd is Command.Slot && offline) selectSlot(cmd.number)
         if (!commands.offer(cmd)) signal(Event.SAVE_ERROR)
     }
     @Volatile private var closed = false
@@ -84,6 +85,15 @@ internal class Playback(
     private val linkedGb = game.linkable && (peer != null || cable != null)
     private val state = File(context.noBackupFilesDir, game.id + if (game.linkable) ".mgba.state" else ".state")
     private val files = MochiFiles(context)
+    private val prefs = RomLibrary(context).prefs
+    var activeSlot by androidx.compose.runtime.mutableIntStateOf(prefs.getInt("slot-" + game.id, 0).coerceIn(0, 3))
+        private set
+
+    fun selectSlot(number: Int) {
+        require(number in 0..3)
+        activeSlot = number
+        prefs.edit().putInt("slot-" + game.id, number).apply()
+    }
     private var imported = false
     fun slot(number: Int): File {
         require(number in 0..3)
@@ -227,14 +237,6 @@ internal class Playback(
                     if (!offline) { signal(Event.SAVE_ERROR); return }
                     val target = slot(next.number)
                     if (next.restore) restoreState(target) else saveState(target)
-                }
-                Command.SAVE -> {
-                    if (!offline) { signal(Event.SAVE_ERROR); return }
-                    saveState(state)
-                }
-                Command.RESTORE -> {
-                    if (!offline) { signal(Event.SAVE_ERROR); return }
-                    restoreState(state)
                 }
             }
         } catch (_: IOException) { signal(Event.SAVE_ERROR) }

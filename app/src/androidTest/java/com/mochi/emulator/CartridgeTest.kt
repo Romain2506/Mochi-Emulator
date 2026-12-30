@@ -272,6 +272,12 @@ class CartridgeTest {
             val state = File(context.noBackupFilesDir, library.list().single { it.title == "Probe" }.id + ".mgba.state")
             ui.waitUntil(5000) { state.length() > 0 }
             ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("2").performScrollTo().performClick()
+            ui.onNodeWithText("Sauver").performScrollTo().performClick()
+            val alternate = File(state.path + ".2")
+            ui.waitUntil(5000) { alternate.length() > 0 }
+            ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("Rapide").performScrollTo().performClick()
             ui.onNodeWithText("Charger").performScrollTo().performClick()
             ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("Pause").performScrollTo().performClick()

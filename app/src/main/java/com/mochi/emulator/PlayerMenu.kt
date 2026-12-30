@@ -119,11 +119,22 @@ internal fun PlayerMenu(
                     }
                     if (offline) {
                         Text(t("Sauvegarde rapide", "Quick state"), style = MaterialTheme.typography.titleSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (i in 0..3) {
+                                FilterChip(selected = session.activeSlot == i, onClick = { session.selectSlot(i) },
+                                    label = { Text(if (i == 0) t("Rapide", "Quick") else "$i") })
+                            }
+                        }
+                        val stamp = session.slot(session.activeSlot).lastModified()
+                        Text(if (stamp == 0L) t("Emplacement vide", "Empty slot")
+                            else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+                                java.text.DateFormat.SHORT).format(java.util.Date(stamp)),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton({ submit(Command.SAVE) }, Modifier.weight(1f)) {
+                            FilledTonalButton({ submit(Command.Slot(session.activeSlot, false)) }, Modifier.weight(1f)) {
                                 Text(t("Sauver", "Save"))
                             }
-                            FilledTonalButton({ submit(Command.RESTORE) }, Modifier.weight(1f)) {
+                            FilledTonalButton({ submit(Command.Slot(session.activeSlot, true)) }, Modifier.weight(1f), enabled = stamp > 0) {
                                 Text(t("Charger", "Load"))
                             }
                         }
