@@ -95,6 +95,7 @@ private fun Mochi(library: RomLibrary) {
         }
     }
 
+    var coverGame by remember { mutableStateOf<Cartridge?>(null) }
     var coverId by rememberSaveable { mutableStateOf<String?>(null) }
     fun importTask(block: () -> String) {
         if (busy) return
@@ -171,11 +172,37 @@ private fun Mochi(library: RomLibrary) {
                             t("Jeux lus · ${result.accepted}   Refusés · ${result.rejected}",
                                 "Games read · ${result.accepted}   Rejected · ${result.rejected}")
                         } }) else null,
-                        onCover = { coverId = it.id; coverPicker.launch(arrayOf("image/*")) },
+                        onCover = { coverGame = it },
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onFavorite = { prefs.edit().putBoolean("star-" + it.id, !it.favorite).apply(); change++ },
                         onPlay = { launch(it, null) },
                         onLink = { remote = false; pairing = true })
+                }
+                coverGame?.let { game ->
+                    var query by remember(game.id) { mutableStateOf(game.title) }
+                    AlertDialog(onDismissRequest = { coverGame = null },
+                        title = { Text(t("Changer la jaquette", "Change cover")) },
+                        text = {
+                            Column {
+                                Text(t("Choisis un fichier ou envoie le titre ci-dessous à GitHub pour rechercher une jaquette Libretro. Une image trouvée remplacera la jaquette actuelle.",
+                                    "Choose a file or send the title below to GitHub for a Libretro cover. A match replaces the current cover."))
+                                OutlinedTextField(query, { query = it.take(160) }, singleLine = true,
+                                    label = { Text(t("Titre et région", "Title and region")) })
+                            }
+                        },
+                        confirmButton = { TextButton(enabled = query.isNotBlank(), onClick = {
+                            val title = query
+                            coverGame = null
+                            importTask {
+                                if (downloadCover(library.context, game, title)) t("Jaquette ajoutée", "Cover added")
+                                else t("Aucune correspondance. Essaie le titre officiel et la région.", "No match. Try the official title and region.")
+                            }
+                        }) { Text(t("En ligne", "Online")) } },
+                        dismissButton = { TextButton(onClick = {
+                            coverGame = null
+                            coverId = game.id
+                            coverPicker.launch(arrayOf("image/*"))
+                        }) { Text(t("Mes images", "My images")) } })
                 }
                 if (pairing) {
                     PairDialog(t, games.filter { (it.linkable || (remote && it.type == "gba")) && prefs.getBoolean("online-" + it.id, true) }, first,

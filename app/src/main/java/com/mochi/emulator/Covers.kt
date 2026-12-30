@@ -107,3 +107,49 @@ internal fun extractBanner(rom: File, dest: File) {
         if (pixels.any { it != 0 }) saveCover(dest, Bitmap.createBitmap(pixels, 32, 32, Bitmap.Config.ARGB_8888))
     }
 }
+
+// A title is sent only after the user chooses the online cover action.
+internal fun downloadCover(context: Context, game: Cartridge, title: String): Boolean {
+    val system = when (game.type) {
+        "gb" -> "Game_Boy"
+        "gbc" -> "Game_Boy_Color"
+        "gba" -> "Game_Boy_Advance"
+        "nds" -> "Nintendo_DS"
+        else -> return false
+    }
+    val stem = title.trim().replace(Regex("[^\\p{L}\\p{N} ()+.,!'_-]"), "_")
+    require(stem.length in 1..160)
+    val names = if ('(' in stem) listOf(stem) else listOf(stem, "$stem (France)", "$stem (Europe)", "$stem (USA)")
+    for (name in names) {
+        val url = java.net.URL("https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_$system/master/Named_Boxarts/${Uri.encode(name)}.png")
+        val request = url.openConnection() as javax.net.ssl.HttpsURLConnection
+        try {
+            request.instanceFollowRedirects = false
+            request.connectTimeout = 5000
+            request.readTimeout = 6000
+            if (request.responseCode == 404) continue
+            require(request.responseCode == 200)
+            val bytes = java.io.ByteArrayOutputStream()
+            request.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    require(count > 0 && bytes.size() + count <= 4194304)
+                    bytes.write(buffer, 0, count)
+                }
+            }
+            val raw = bytes.toByteArray()
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
+            require(opts.outMimeType == "image/png" && opts.outWidth in 1..4096 && opts.outHeight in 1..4096)
+            opts.inJustDecodeBounds = false
+            opts.inSampleSize = 1
+            while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize > 768) opts.inSampleSize *= 2
+            val bitmap = requireNotNull(BitmapFactory.decodeByteArray(raw, 0, raw.size, opts))
+            saveCover(coverFile(context, game.id), bitmap)
+            return true
+        } finally { request.disconnect() }
+    }
+    return false
+}
