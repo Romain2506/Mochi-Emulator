@@ -33,7 +33,7 @@ Le relais exige un arbre propre et un HEAD identique à la branche distante. Il 
 
 Le workflow android.yml s’exécute sur les PR vers main et les push sur main. Une branche de travail n’entraîne aucun build automatique avant la PR. GitHub sérialise les runs du dépôt dans le groupe mochi-android. Le workflow dupliqué sur une autre branche avant fusion peut encore utiliser son ancienne configuration.
 
-Le build lance assembleDebug, test et lint dans une seule invocation Gradle. Les builds automatiques ajoutent assembleRelease et bundleRelease. CodeQL analyse Java/Kotlin et C/C++. OWASP dependencyCheckAggregate doit récupérer ses données et bloque à partir de CVSS 7. Les indisponibilités de la NVD peuvent faire échouer le contrôle. Aucun secret de signature ne passe par Gradle. Seul un job isolé après les tests Android peut signer une mise à jour.
+Le build lance assembleDebug, test et lint dans une seule invocation Gradle. Les builds ordinaires gardent lintRelease et les tests. La commande de publication manuelle ajoute assembleRelease et bundleRelease. Les sources des cœurs sont mises en cache sur GitHub en fonction des révisions de download_cores.sh. Une absence du cache entraîne leur récupération sur la machine GitHub. CodeQL analyse Java/Kotlin et C/C++. OWASP dependencyCheckAggregate doit récupérer ses données et bloque à partir de CVSS 7. Les indisponibilités de la NVD peuvent faire échouer le contrôle. Aucun secret de signature ne passe par Gradle. Seul un job isolé après les tests Android peut signer une mise à jour.
 
 ## Diagnostic et livraison
 
@@ -48,12 +48,13 @@ gh run view 123456 --log --job 987654
 
 Sans identifiant, Status, Logs et Download choisissent le dernier run Android CI du dépôt, toutes branches confondues. Ajouter `-RunId 123456` pour cibler un run. Remplacer les nombres par les identifiants réels du run et du job. Les logs complets sont disponibles en fin de job dans `.gradle/run-<id>.log`. Les catégories code, resources, environment et unknown sont indicatives. Vérifier la première cause et les lignes fichier, ligne et colonne. Ne pas publier de journal brut sans revue.
 
-L’APK local est dans `app/build/outputs/apk/debug/`. Sur GitHub ouvrir le run et choisir Artifacts. mochi-packages contient les APK disponibles, les bibliothèques et éventuellement le bundle pendant 7 jours. mochi-reports contient les rapports de tests, lint et le journal Gradle. mochi-dependencies contient le diagnostic OWASP. Les rapports restent 14 jours. Un paquet peut provenir d’un run dont certains contrôles ont échoué.
+L’APK local est dans `app/build/outputs/apk/debug/`. Sur GitHub ouvrir le run et choisir Artifacts. L’artefact temporaire signing-input contient les paquets avant signature pendant un jour. Les bibliothèques natives sont déjà intégrées aux APK. mochi-reports contient les rapports de tests, lint et le journal Gradle. mochi-dependencies contient le diagnostic OWASP. Les rapports restent 14 jours. Un paquet peut provenir d’un run dont certains contrôles ont échoué.
 
 Téléchargement facultatif, uniquement si l’espace disque le permet.
 
 ```powershell
-./build.ps1 Download -RunId 123456
+./build.ps1 Apk -RunId 123456  # lien de téléchargement direct et empreinte
+./build.ps1 Download -RunId 123456  # ensemble des artefacts
 gh run download 123456 -n mochi-reports -D output/123456/reports
 ```
 
@@ -63,7 +64,7 @@ gh run download 123456 -n mochi-reports -D output/123456/reports
 
 ## Jouer sur Android
 
-Pour les mises à jour de test, prendre **Mochi-debug.apk** dans **mochi-debug-updates**. Les fichiers de mochi-packages servent au diagnostic et peuvent avoir une autre signature. Désinstaller efface les sauvegardes et les copies locales.
+Pour les mises à jour de test, prendre **Mochi-debug.apk** dans le résumé GitHub Actions. Le fichier est proposé sans ZIP. Les fichiers de signing-input servent au diagnostic et peuvent avoir une autre signature. Désinstaller efface les sauvegardes et les copies locales.
 
 1. Appuyer sur **Importer des ROM** et sélectionner un ou plusieurs documents de confiance que tu as le droit d’utiliser. Formats acceptés GB et GBC (8 Mio), GBA (32 Mio), NDS (512 Mio, expérimental). Une archive ZIP doit contenir le jeu en premier fichier. Les en-têtes sont vérifiés. Certains homebrews sans somme de contrôle valide sont refusés. Laisser au moins 64 Mio libres après la copie.
 2. Appuyer sur une carte pour jouer. La loupe filtre les titres et les extensions. Le cœur marque les favoris. La roue dentée permet de choisir français ou anglais, volume, vibrations, compteur FPS et thème. La langue des jeux dépend de leur contenu.
@@ -89,10 +90,10 @@ Rester sur le même canal et installer le nouvel APK par-dessus le précédent. 
 
 | Canal | Identifiant Android | Artefact | Environnement GitHub |
 | --- | --- | --- | --- |
-| Test | com.mochi.emulator.debug | mochi-debug-updates | mochi-signing |
-| Publication | com.mochi.emulator | mochi-release-updates | mochi-release |
+| Test | com.mochi.emulator.debug | Mochi-debug.apk | mochi-signing |
+| Publication | com.mochi.emulator | Mochi-release.apk | mochi-release |
 
-La signature de test exige la compilation, les tests Android et la vérification des moteurs. Un échec OWASP reste visible et bloque la publication. La signature de publication exige une vérification CI réussie sur main et une demande de build release ou un push sur main. Les pull requests ne signent aucun paquet. Les jobs de signature n’exécutent ni les scripts du dépôt ni Gradle. Chaque artefact signé contient le certificat public décrit dans certificate.txt. Vérifier l’empreinte avec apksigner verify --print-certs et la variable MOCHI_CERT_SHA256 de l’environnement GitHub avant distribution.
+La signature de test exige la compilation, les tests Android et la vérification des moteurs. Un échec OWASP reste visible et bloque la publication. La signature de publication exige une vérification CI réussie sur main et une demande manuelle de build release sur main. Les pull requests ne signent aucun paquet. Les jobs de signature n’exécutent ni les scripts du dépôt ni Gradle. Chaque artefact signé contient le certificat public décrit dans certificate.txt. Vérifier l’empreinte avec apksigner verify --print-certs et la variable MOCHI_CERT_SHA256 de l’environnement GitHub avant distribution.
 
 Les deux environnements détiennent chacun MOCHI_STORE_BASE64 et MOCHI_STORE_PASSWORD sous forme de secrets. Ne jamais les imprimer ni les placer dans le dépôt. La sauvegarde Windows figure dans le dossier .android/mochi du profil utilisateur, en dehors du dépôt. Les fichiers .p12 et .dpapi vont par paire. La protection DPAPI dépend du compte Windows actuel. Avant une réinstallation de Windows, prévoir une sauvegarde indépendante dans un coffre sécurisé. GitHub ne permet pas de relire la valeur des secrets. Ne pas régénérer les clés pour installer une mise à jour.
 
@@ -104,7 +105,7 @@ Le bouton dossier ouvre le sélecteur Android. Mochi parcourt au maximum 10 000 
 
 Le bouton Menu en bas ou Retour sur le téléphone ouvre les commandes de jeu. Le menu suspend le jeu local. En mode connecté, ouvrir le menu laisse la partie tourner. Le volume et le mode muet se règlent pour la session. Le titre, la console et la jaquette apparaissent dans le menu. Le bouton « Modifier les commandes » permet de régler la taille (80 à 120 %), l’opacité, la couleur des touches A/B et leur inversion. Les raccourcis facultatifs de vitesse ×2 et capture apparaissent à gauche du menu, ceux de sauvegarde rapide et pause à droite. Les réglages sont conservés par console. « Réinitialiser » restaure les commandes de cette console. Le bouton Capture enregistre un PNG des écrans du jeu dans le dossier configuré ou avec le sélecteur de fichiers Android.
 
-Hors ligne en solo, la sauvegarde rapide utilise quatre emplacements par jeu. La sélection est mémorisée et sert au raccourci de sauvegarde. La vitesse ×2 dépend de la capacité du téléphone et accélère le son. Les codes sont limités à 32 lignes par session et aux formats simples suivants. Effacer puis appliquer désactive les écritures futures. Les effets déjà inscrits par le jeu peuvent rester dans sa sauvegarde. Avant d'appliquer un code, Mochi enregistre un marqueur privé associé à cette sauvegarde. Ce marqueur reste même après avoir effacé les codes ou rechargé un état. Wiimmfi est bloqué pour toute sauvegarde marquée (ou si l'historique est inaccessible) ; le jeu reste disponible hors ligne. Les codes sont bloqués dans le moteur lorsque le mode en ligne est demandé. L'historique ne permet pas de détecter les modifications faites avant cette version ni hors de Mochi.
+Hors ligne en solo, la sauvegarde rapide utilise quatre emplacements par jeu. La sélection est mémorisée et sert au raccourci de sauvegarde. Chaque nouvel état conserve son image PNG, écran supérieur uniquement pour la DS. Les miniatures restent dans le stockage privé. La vitesse ×2 dépend de la capacité du téléphone et accélère le son. Les codes sont limités à 32 lignes par session et aux formats simples suivants. Effacer puis appliquer désactive les écritures futures. Les effets déjà inscrits par le jeu peuvent rester dans sa sauvegarde. Avant d'appliquer un code, Mochi enregistre un marqueur privé associé à cette sauvegarde. Ce marqueur reste même après avoir effacé les codes ou rechargé un état. Wiimmfi est bloqué pour toute sauvegarde marquée (ou si l'historique est inaccessible) ; le jeu reste disponible hors ligne. Les codes sont bloqués dans le moteur lorsque le mode en ligne est demandé. L'historique ne permet pas de détecter les modifications faites avant cette version ni hors de Mochi.
 
 - GB / GBC — GameShark de type 01.
 - GBA — CodeBreaker, écritures directes 32 ou 82 en mémoire de travail externe.

@@ -1,6 +1,6 @@
 #requires -Version 7.2
 param(
-    [ValidateSet('Auto','Local','GitHub','Status','Logs','Download','Probe','Diagnose')]
+    [ValidateSet('Auto','Local','GitHub','Status','Logs','Download','Apk','Probe','Diagnose')]
     [string]$Mode='Auto',
     [long]$RunId,
     [string]$Log,
@@ -48,10 +48,18 @@ function Save-Logs($id){
 }
 if($Mode -eq 'Probe'){Get-Capacity;return}
 if($Mode -eq 'Diagnose'){Show-Diagnostics $Log;return}
-if($Mode -in 'Status','Logs','Download'){
+if($Mode -in 'Status','Logs','Download','Apk'){
     if(!$RunId){$RunId=@(Get-Runs)[0].databaseId}
     if(!$RunId){throw 'Aucun run'}
     if($Mode -eq 'Logs'){Save-Logs $RunId}
+    elseif($Mode -eq 'Apk'){
+        $files=Invoke-Checked gh api "repos/{owner}/{repo}/actions/runs/$RunId/artifacts" | ConvertFrom-Json
+        $apk=$files.artifacts | Where-Object { $_.name -eq 'Mochi-debug.apk' -and !$_.expired } | Select-Object -First 1
+        if(!$apk){throw 'APK signé indisponible. Consulter le statut et les tests.'}
+        $runUrl=Invoke-Checked gh run view $RunId --json url --jq .url
+        Write-Output "$runUrl/artifacts/$($apk.id)"
+        Write-Output $apk.digest
+    }
     elseif($Mode -eq 'Download'){Invoke-Checked gh run download $RunId -D "output/$RunId"}
     else {Invoke-Checked gh run view $RunId --json 'status,conclusion,url,jobs' --jq '[.url, (if .status=="in_progress" then "running" elif .status=="completed" then .conclusion else .status end)], (.jobs[].steps[] | [.name,.status,.conclusion]) | @tsv'}
     return

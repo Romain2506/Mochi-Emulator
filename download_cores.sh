@@ -8,7 +8,15 @@ fetch_core() {
     local dir="${4:-emulation/$name/src/main/cpp/$name}"
     if [[ -e "$dir" || -L "$dir" ]]; then
         if [[ -d "$dir/.git" && "$(git -C "$dir" rev-parse HEAD)" == "$revision" ]]; then
-            echo "Keeping existing checkout of $name including local edits"
+            if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+                test -z "$(git -C "$dir" status --porcelain --ignored --untracked-files=all)" || {
+                    echo "Unexpected changes in cached $name checkout" >&2
+                    return 1
+                }
+                echo "Verified $name at $revision"
+            else
+                echo "Keeping existing checkout of $name including local edits"
+            fi
             return
         fi
         echo "Preserving existing sources at $dir. Cannot verify revision $revision." >&2

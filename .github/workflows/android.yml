@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     outputs:
-      android_ok: ${{ steps.build.outcome == 'success' && steps.device.outcome == 'success' }}
+      android_ok: ${{ steps.build.outcome == 'success' && steps.device.outcome == 'success' && steps.staging.outcome == 'success' }}
     permissions:
       contents: read
       security-events: write
@@ -44,11 +44,42 @@ jobs:
           gradle-home-cache-excludes: |
             caches/build-cache-*
             caches/*/kotlin-dsl/**
-      - name: Android SDK and native sources
+      - name: Restore pinned core sources
+        id: cores
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: mochi-sources-v1-${{ hashFiles('download_cores.sh') }}
+          path: |
+            emulation/gambatte/src/main/cpp/gambatte
+            emulation/mgba/src/main/cpp/mgba
+            emulation/melonds/src/main/cpp/melonds
+            emulation/melonds/src/main/cpp/net/libslirp
+            emulation/melonds/src/main/cpp/net/shim
+      - name: Verify native revisions or fetch missing cores
+        run: bash download_cores.sh
+      - name: Cache clean core checkouts before compilation
+        if: steps.cores.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: ${{ steps.cores.outputs.cache-primary-key }}
+          path: |
+            emulation/gambatte/src/main/cpp/gambatte
+            emulation/mgba/src/main/cpp/mgba
+            emulation/melonds/src/main/cpp/melonds
+            emulation/melonds/src/main/cpp/net/libslirp
+            emulation/melonds/src/main/cpp/net/shim
+      - name: Prepare missing SDK components
         shell: bash
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;26.1.10909125' 'cmake;3.22.1'
-          bash download_cores.sh
+          set -euo pipefail
+          missing=()
+          [[ -f "$ANDROID_HOME/platforms/android-35/android.jar" ]] || missing+=('platforms;android-35')
+          [[ -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]] || missing+=('build-tools;35.0.0')
+          [[ -f "$ANDROID_HOME/ndk/26.1.10909125/source.properties" ]] || missing+=('ndk;26.1.10909125')
+          [[ -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]] || missing+=('cmake;3.22.1')
+          if (( ${#missing[@]} )); then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${missing[@]}"
+          fi
           chmod +x gradlew
       - uses: github/codeql-action/init@v4
         with:
@@ -59,21 +90,31 @@ jobs:
         id: build
         shell: bash
         env:
-          RELEASE: ${{ inputs.build_type == 'release' || github.event_name != 'workflow_dispatch' }}
+          RELEASE: ${{ inputs.build_type == 'release' }}
         run: |
-          tasks=(:app:assembleDebug :app:assembleDebugAndroidTest test lint)
+          tasks=(:app:assembleDebug :app:assembleDebugAndroidTest test lint :app:lintRelease)
           if [[ "$RELEASE" == true ]]; then tasks+=(:app:assembleRelease :app:bundleRelease); fi
           ./gradlew "${tasks[@]}" -PmochiTestEmulator=true --continue --stacktrace --console=plain --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' |& tee gradle.log
-      - name: Collect APK and bundle
-        if: always()
-        uses: actions/upload-artifact@v6
+      - name: Stage only installable packages for the signing job
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/staging"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/staging/"
+          if [[ "${{ inputs.build_type == 'release' }}" == true ]]; then
+            cp app/build/outputs/apk/release/app-release-unsigned.apk app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/staging/"
+          fi
+      - name: Transfer packages without duplicate native libraries
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: staging
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: mochi-packages
-          path: |
-            app/build/outputs/apk/**/*.apk
-            app/build/outputs/bundle/**/*.aab
-            **/build/intermediates/merged_native_libs/**/*.so
-          retention-days: 7
+          name: signing-input
+          path: ${{ runner.temp }}/staging/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
       - name: Save Gradle diagnostics before security analysis
         if: always()
         uses: actions/upload-artifact@v6
@@ -133,7 +174,7 @@ jobs:
           needs.verify.outputs.android_ok == 'true' }}
     strategy:
       matrix:
-        channel: ${{ fromJSON((needs.verify.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.build_type == 'release')) && '["debug","release"]' || '["debug"]') }}
+        channel: ${{ fromJSON((needs.verify.result == 'success' && github.ref == 'refs/heads/main' && inputs.build_type == 'release') && '["debug","release"]' || '["debug"]') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 8
     environment: ${{ matrix.channel == 'release' && 'mochi-release' || 'mochi-signing' }}
@@ -141,9 +182,9 @@ jobs:
       actions: read
     steps:
       # No source checkout, repository code or Gradle in the signing job.
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: mochi-packages
+          name: signing-input
           path: packages
       - name: Sign and compare to the expected public fingerprint
         shell: bash
@@ -162,11 +203,11 @@ jobs:
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           test -x "$signer"
           mkdir signed
-          src=packages/app/build/outputs
-          apk="$src/apk/debug/app-debug.apk"
+          src=packages
+          apk="$src/app-debug.apk"
           expected_id=com.mochi.emulator.debug
           if [[ "$CHANNEL" == release ]]; then
-            apk="$src/apk/release/app-release-unsigned.apk"
+            apk="$src/app-release-unsigned.apk"
             expected_id=com.mochi.emulator
           fi
           out="signed/Mochi-$CHANNEL.apk"
@@ -177,14 +218,46 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$out" > "$RUNNER_TEMP/badging"
           grep -F "package: name='$expected_id' versionCode='$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/badging"
           if [[ "$CHANNEL" == release ]]; then
-            jarsigner -keystore "$key" -storetype PKCS12 -storepass:env PASSWORD -signedjar signed/Mochi-release.aab "$src/bundle/release/app-release.aab" mochi
+            jarsigner -keystore "$key" -storetype PKCS12 -storepass:env PASSWORD -signedjar signed/Mochi-release.aab "$src/app-release.aab" mochi
             jarsigner -verify -keystore "$key" -storepass:env PASSWORD signed/Mochi-release.aab mochi
           fi
           unset PASSWORD
+          unzip -Z1 "$out" > "$RUNNER_TEMP/entries"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            for engine in gambatte mgba melonds; do
+              grep -Fxq "lib/$abi/lib$engine-jni.so" "$RUNNER_TEMP/entries" || {
+                echo "::error::Missing $engine for $abi"; exit 1;
+              }
+            done
+          done
           sha256sum "$out" > signed/checksum.txt
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      - name: Direct APK download
+        id: apk
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: mochi-${{ matrix.channel }}-updates
-          path: signed/
+          path: signed/Mochi-${{ matrix.channel }}.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link the signed APK
+        env:
+          URL: ${{ steps.apk.outputs.artifact-url }}
+          CHANNEL: ${{ matrix.channel }}
+          CHECKS: ${{ needs.verify.result }}
+        run: |
+          {
+            echo "## [Télécharger Mochi-$CHANNEL.apk]($URL)"
+            echo "Cœurs intégrés · arm64-v8a, armeabi-v7a, x86_64"
+            echo
+            echo "Contrôles complets — $CHECKS"
+            echo
+            echo "SHA-256 — $(cut -d ' ' -f1 signed/checksum.txt)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Release bundle
+        if: matrix.channel == 'release'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: signed/Mochi-release.aab
+          archive: false
           if-no-files-found: error
           retention-days: 14
