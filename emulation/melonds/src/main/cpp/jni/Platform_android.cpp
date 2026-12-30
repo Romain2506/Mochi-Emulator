@@ -14,6 +14,7 @@
 #include <functional>
 #include <vector>
 #include <algorithm>
+#include <unistd.h>
 
 #define LOG_TAG "MelonDS_Platform"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -22,6 +23,7 @@
 namespace Platform {
 std::vector<u8> cartridgeSave;
 extern std::string wifiDirectory;
+int stateFd = -1;
 extern uint32_t wifiIdentity;
 
 void Init(int argc, char** argv) {
@@ -78,6 +80,13 @@ FILE* OpenFile(std::string path, std::string mode, bool mustexist) {
 }
 
 FILE* OpenLocalFile(std::string path, std::string mode) {
+    if (path == "mochi.state" && stateFd >= 0) {
+        const int stream = dup(stateFd);
+        if (stream < 0) return nullptr;
+        FILE* file = fdopen(stream, mode.c_str());
+        if (!file) close(stream);
+        return file;
+    }
     if (path != "wfcsettings.bin" || wifiDirectory.empty()) return nullptr;
     path = wifiDirectory + "/" + path;
     return fopen(path.c_str(), mode.c_str());

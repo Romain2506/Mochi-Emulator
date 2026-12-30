@@ -30,8 +30,8 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -DNDEBUG -ffast-math")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -DNDEBUG -ffast-math")
 elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O0 -g -DDEBUG")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O0 -g -DDEBUG")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -g -DDEBUG")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2 -g -DDEBUG")
 endif()
 
 # Architecture-specific optimizations
@@ -217,6 +217,8 @@ endif()
 include(slirp.cmake)
 add_library(melonds_static STATIC ${MELONDS_ALL_SOURCES} jni/Wfc.cpp)
 target_link_libraries(melonds_static mochi_slirp)
+# The CPU interpreter is too slow at Android's default debug optimization level.
+target_compile_options(melonds_static PRIVATE $<$<CONFIG:Debug>:-O2>)
 
 # Target properties
 set_target_properties(melonds_static PROPERTIES

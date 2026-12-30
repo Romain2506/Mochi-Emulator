@@ -63,56 +63,20 @@ enum ScreenLayout {
     LAYOUT_SINGLE_BOTTOM = 7,
 };
 
-// Savestate wrapper for memory operations
-class MemorySavestate : public Savestate {
-public:
-    MemorySavestate(std::vector<uint8_t>& data, bool save)
-        : Savestate("", save), m_data(data), m_pos(0), m_save(save) {
-        Error = false;
+// This version of melonDS serializes through FILE*, not virtual stream methods.
+// Keep the backing descriptor private, unlinked and scoped to one core operation.
+namespace Platform { extern int stateFd; extern std::string wifiDirectory; }
+struct StateFile {
+    StateFile() {
+        if (Platform::wifiDirectory.empty()) return;
+        auto name = Platform::wifiDirectory + "/state-XXXXXX";
+        Platform::stateFd = mkstemp(name.data());
+        if (Platform::stateFd >= 0) unlink(name.c_str());
     }
-
-    ~MemorySavestate() = default;
-
-    // Override file operations
-    bool read(void* buffer, size_t size) {
-        if (m_pos + size > m_data.size()) {
-            Error = true;
-            return false;
-        }
-        memcpy(buffer, m_data.data() + m_pos, size);
-        m_pos += size;
-        return true;
+    ~StateFile() {
+        if (Platform::stateFd >= 0) close(Platform::stateFd);
+        Platform::stateFd = -1;
     }
-
-    bool write(const void* buffer, size_t size) {
-        if (m_pos + size > m_data.size()) {
-            m_data.resize(m_pos + size);
-        }
-        memcpy(m_data.data() + m_pos, buffer, size);
-        m_pos += size;
-        return true;
-    }
-
-    bool seek(int64_t offset, int whence) {
-        int64_t newPos = 0;
-        switch (whence) {
-            case SEEK_SET: newPos = offset; break;
-            case SEEK_CUR: newPos = m_pos + offset; break;
-            case SEEK_END: newPos = m_data.size() + offset; break;
-        }
-        if (newPos < 0) newPos = 0;
-        if (newPos > (int64_t)m_data.size()) newPos = m_data.size();
-        m_pos = (size_t)newPos;
-        return true;
-    }
-
-    int64_t tell() { return m_pos; }
-    int64_t size() { return m_data.size(); }
-
-private:
-    std::vector<uint8_t>& m_data;
-    size_t m_pos;
-    bool m_save;
 };
 
 // Wrapper class
@@ -145,7 +109,7 @@ public:
         // NDS owns GPU and SPU. SetRenderSettings allocates both framebuffers.
         GPU::InitRenderer(0);
         GPU::RenderSettings settings{};
-        settings.Soft_Threaded = false;
+        settings.Soft_Threaded = true;
         GPU::SetRenderSettings(0, settings);
 
         initialized_ = true;
@@ -207,39 +171,30 @@ public:
     }
 
     bool saveState(int slot, std::vector<uint8_t>& outData) {
-        if (!initialized_ || !NDS::CartInserted()) return false;
-
-        outData.resize(1024 * 1024); // 1MB initial buffer
-        MemorySavestate state(outData, true);
-
-        // Serialize state
-        bool result = NDS::DoSavestate(&state);
-
-        if (result) {
-            outData.resize(state.tell());
-            LOGI("Save state saved, size: %zu", outData.size());
-        } else {
-            LOGE("Failed to save state");
+        if (!isGameLoaded()) return false;
+        StateFile file;
+        if (Platform::stateFd < 0) return false;
+        {
+            Savestate state("mochi.state", true);
+            if (state.Error || !NDS::DoSavestate(&state) || state.Error) return false;
         }
-
-        return result;
+        auto size = lseek(Platform::stateFd, 0, SEEK_END);
+        if (size < 16 || size > 48 * 1024 * 1024) return false;
+        outData.resize(size);
+        if (pread(Platform::stateFd, outData.data(), size, 0) != size) return false;
+        uint32_t length;
+        memcpy(&length, outData.data() + 8, 4);
+        return length == size && memcmp(outData.data(), "MELN", 4) == 0;
     }
 
     bool loadState(int slot, const std::vector<uint8_t>& data) {
-        if (!initialized_) return false;
-
-        std::vector<uint8_t> mutableData = data;
-        MemorySavestate state(mutableData, false);
-
-        bool result = NDS::DoSavestate(&state);
-
-        if (result) {
-            LOGI("Save state loaded successfully");
-        } else {
-            LOGE("Failed to load state");
-        }
-
-        return result;
+        if (!isGameLoaded() || data.size() < 16 || data.size() > 48 * 1024 * 1024 ||
+            memcmp(data.data(), "MELN", 4)) return false;
+        StateFile file;
+        if (Platform::stateFd < 0 ||
+            pwrite(Platform::stateFd, data.data(), data.size(), 0) != static_cast<ssize_t>(data.size())) return false;
+        Savestate state("mochi.state", false);
+        return !state.Error && NDS::DoSavestate(&state) && !state.Error;
     }
 
     bool saveRam(std::vector<uint8_t>& outData) {
@@ -288,7 +243,7 @@ public:
         } else if (key == "renderer") {
             GPU::Renderer = std::stoi(value);
             GPU::RenderSettings settings;
-            settings.Soft_Threaded = false;
+            settings.Soft_Threaded = true;
             GPU::SetRenderSettings(GPU::Renderer, settings);
         } else if (key == "jit_enabled") {
             // JIT not supported on Android in this build
@@ -340,48 +295,26 @@ public:
 
         // Run frame if not paused
         if (running_ && !paused_) {
+            for (const auto& write : writes) {
+                unsigned addr = write.first & 0x0fffffffu;
+                switch (write.first >> 28) {
+                    case 0: NDS::ARM7Write32(addr, write.second); break;
+                    case 1: NDS::ARM7Write16(addr, write.second); break;
+                    case 2: NDS::ARM7Write8(addr, write.second); break;
+                }
+            }
             NDS::RunFrame();
         }
 
-        // Copy framebuffers to output (convert from melonDS format to RGBA8888)
-        // melonDS uses 15-bit color (XRGB555) or 18-bit color
-        // Framebuffer is u32* with XRGB8888 or XRGB1555 format
-
-        int srcWidth = 256;
-        int srcHeight = 192;
-        int dstWidth = width > 0 ? width : srcWidth;
-        int dstHeight = height > 0 ? height : srcHeight;
-
-        // Top screen
-        u32* topSrc = GPU::Framebuffer[GPU::FrontBuffer][0];
-        if (topSrc) {
-            for (int y = 0; y < dstHeight && y < srcHeight; ++y) {
-                for (int x = 0; x < dstWidth && x < srcWidth; ++x) {
-                    u32 pixel = topSrc[y * srcWidth + x];
-                    int idx = (y * dstWidth + x) * 4;
-                    // melonDS uses XRGB8888 (0xXXRRGGBB) or similar
-                    topBuffer[idx] = (pixel >> 16) & 0xFF;     // R
-                    topBuffer[idx + 1] = (pixel >> 8) & 0xFF;  // G
-                    topBuffer[idx + 2] = pixel & 0xFF;         // B
-                    topBuffer[idx + 3] = 0xFF;                 // A
-                }
+        auto copy = [](uint32_t* dst, const u32* src) {
+            if (!src) return;
+            for (int i = 0; i < 256 * 192; ++i) {
+                const auto color = src[i];
+                dst[i] = 0xff000000u | ((color >> 16) & 255) | (color & 0xff00) | (color << 16);
             }
-        }
-
-        // Bottom screen
-        u32* bottomSrc = GPU::Framebuffer[GPU::FrontBuffer][1];
-        if (bottomSrc) {
-            for (int y = 0; y < dstHeight && y < srcHeight; ++y) {
-                for (int x = 0; x < dstWidth && x < srcWidth; ++x) {
-                    u32 pixel = bottomSrc[y * srcWidth + x];
-                    int idx = (y * dstWidth + x) * 4;
-                    bottomBuffer[idx] = (pixel >> 16) & 0xFF;     // R
-                    bottomBuffer[idx + 1] = (pixel >> 8) & 0xFF;  // G
-                    bottomBuffer[idx + 2] = pixel & 0xFF;         // B
-                    bottomBuffer[idx + 3] = 0xFF;                 // A
-                }
-            }
-        }
+        };
+        copy(reinterpret_cast<uint32_t*>(topBuffer), GPU::Framebuffer[GPU::FrontBuffer][0]);
+        copy(reinterpret_cast<uint32_t*>(bottomBuffer), GPU::Framebuffer[GPU::FrontBuffer][1]);
     }
 
     void setScreenLayout(int layout) {
@@ -413,9 +346,17 @@ public:
     }
 
     void setCheats(const std::vector<std::pair<std::string, std::string>>& cheats) {
-        // Action Replay cheats for DS
-        // Would need to implement AR code parsing
+        writes.clear();
+        for (const auto& cheat : cheats) {
+            unsigned op = 0, value = 0;
+            if (sscanf(cheat.first.c_str(), "%8x %8x", &op, &value) != 2) continue;
+            const auto address = op & 0x0fffffffu;
+            if (address >= 0x02000000 && address <= 0x023fffff && (op >> 28) <= 2)
+                writes.emplace_back(op, value);
+        }
     }
+
+    std::vector<std::pair<unsigned, unsigned>> writes;
 
     void setWiFiEnabled(bool enabled) {
         // WiFi emulation
@@ -443,7 +384,7 @@ private:
     void applyScreenLayout() {
         // Apply screen layout settings to renderer
         GPU::RenderSettings settings;
-        settings.Soft_Threaded = false;
+        settings.Soft_Threaded = true;
         GPU::SetRenderSettings(GPU::Renderer, settings);
     }
 

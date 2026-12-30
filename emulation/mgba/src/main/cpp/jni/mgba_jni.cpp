@@ -257,13 +257,13 @@ public:
         struct mCheatDevice* cheatDevice = core_->cheatDevice(core_);
         if (!cheatDevice) return;
 
+        mCheatDeviceClear(cheatDevice);
+        if (cheats.empty()) return;
         struct mCheatSet* set = cheatDevice->createSet(cheatDevice, "Mochi Cheats");
         if (!set) return;
 
         for (const auto& cheat : cheats) {
-            if (cheat.second.empty()) {
-                mCheatAddLine(set, cheat.first.c_str(), CHEAT_ACTION_REPLAY);
-            }
+            mCheatAddLine(set, cheat.first.c_str(), CHEAT_ACTION_REPLAY);
         }
 
         mCheatAddSet(cheatDevice, set);
