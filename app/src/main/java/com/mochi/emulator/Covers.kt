@@ -17,7 +17,8 @@ internal data class ImportSummary(var accepted: Int = 0, var rejected: Int = 0, 
 internal fun RomLibrary.importFolder(tree: Uri): ImportSummary {
     require(tree.scheme == "content")
     val queue = ArrayDeque<String>()
-    queue.add(DocumentsContract.getTreeDocumentId(tree))
+    queue.add(if (DocumentsContract.isDocumentUri(context, tree)) DocumentsContract.getDocumentId(tree)
+        else DocumentsContract.getTreeDocumentId(tree))
     val visited = hashSetOf<String>()
     val summary = ImportSummary()
     var entries = 0

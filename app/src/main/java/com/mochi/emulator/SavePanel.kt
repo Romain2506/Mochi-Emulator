@@ -1,0 +1,74 @@
+package com.mochi.emulator
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import java.text.DateFormat
+
+@Composable
+internal fun SavePanel(t: Labels, session: Playback, submit: (Command) -> Unit) {
+    val context = LocalContext.current
+    val files = remember { MochiFiles(context.applicationContext) }
+    var pending by remember { mutableStateOf<Uri?>(null) }
+    var replace by remember { mutableIntStateOf(-1) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pending = it }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        if (it != null) submit(Command.Export(it))
+    }
+    for (number in 0..3) {
+        val time = session.slot(number).lastModified()
+        val name = if (number == 0) t("Rapide", "Quick") else t("Partie $number", "Slot $number")
+        FilledTonalButtonRow(name, if (time == 0L) t("Vide", "Empty")
+            else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(java.util.Date(time))) {
+            IconButton(onClick = { if (time > 0) replace = number else submit(Command.Slot(number, false)) }) {
+                Icon(Icons.Default.Save, t("Sauver", "Save") + " · $name")
+            }
+            IconButton(enabled = time > 0, onClick = { submit(Command.Slot(number, true)) }) {
+                Icon(Icons.Default.Restore, t("Charger", "Load") + " · $name")
+            }
+        }
+    }
+    HorizontalDivider()
+    Text(t("Sauvegarde du jeu · .sav", "Game save · .sav"), style = MaterialTheme.typography.titleMedium)
+    Text(t("Sauvegarde d’abord dans le jeu. Les instantanés ci-dessus restent sur ce téléphone.",
+        "Save in the game first. Snapshots above stay on this phone."), style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ picker.launch(arrayOf("*/*")) }, Modifier.weight(1f)) { Text(t("Importer", "Import")) }
+        FilledTonalButton({
+            if (files.root == null) export.launch(session.game.title.take(48) + ".sav")
+            else submit(Command.Export(null))
+        }, Modifier.weight(1f)) { Text(t("Exporter", "Export")) }
+    }
+    if (pending != null || replace >= 0) {
+        fun cancel() { pending = null; replace = -1 }
+        AlertDialog(onDismissRequest = { cancel() }, title = { Text(t("Confirmer", "Confirm")) },
+            text = { Text(if (pending == null) t("Remplacer cette partie ?", "Overwrite this snapshot?")
+                else t("Vérifie que ce .sav correspond à ce jeu. Mochi conservera une copie de la sauvegarde actuelle et fermera le jeu.",
+                    "Check that the .sav matches your game. Mochi will back up the current save and close the game.") +
+                    if (session.ds) t(" Une sauvegarde importée désactive Wiimmfi pour ce jeu.", " Importing disables Wiimmfi for this game.") else "") },
+            confirmButton = { TextButton({ submit(pending?.let { Command.Import(it) } ?: Command.Slot(replace, false)) }) { Text("OK") } },
+            dismissButton = { TextButton({ cancel() }) { Text(t("Annuler", "Cancel")) } })
+    }
+}
+
+@Composable
+private fun FilledTonalButtonRow(name: String, date: String, buttons: @Composable RowScope.() -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleSmall)
+                Text(date, style = MaterialTheme.typography.bodySmall)
+            }
+            buttons()
+        }
+    }
+}

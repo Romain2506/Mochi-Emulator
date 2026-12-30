@@ -24,11 +24,22 @@ internal fun PlayerMenu(
     muted: Boolean, fast: Boolean, pad: PadOptions, close: () -> Unit, pause: () -> Unit,
     quit: () -> Unit, capture: () -> Unit, volume: (Float, Boolean) -> Unit,
     turbo: (Boolean) -> Unit, customize: (PadOptions) -> Unit, arrange: () -> Unit, dismiss: () -> Unit,
+    settings: @Composable (() -> Unit) -> Unit,
 ) {
+    var saves by remember { mutableStateOf(false) }
+    var preferences by remember { mutableStateOf(false) }
+    if (preferences) {
+        Dialog(onDismissRequest = { preferences = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize()) { settings { preferences = false } }
+        }
+        return
+    }
     var editing by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf(false) }
     fun back() {
         when {
+            saves -> saves = false
             controls -> controls = false
             editing -> editing = false
             else -> close()
@@ -38,16 +49,16 @@ internal fun PlayerMenu(
     val lines = remember(text) { cheatLines(session.game.type, text) }
     fun submit(cmd: Command) { session.submit(cmd); close() }
 
-    Dialog(onDismissRequest = { if (editing || controls) back() else dismiss() },
+    Dialog(onDismissRequest = { if (editing || controls || saves) back() else dismiss() },
         properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false)) {
         Surface(shape = MaterialTheme.shapes.extraLarge) {
             val scroll = rememberScrollState()
-            LaunchedEffect(controls, editing) { scroll.scrollTo(0) }
+            LaunchedEffect(controls, editing, saves) { scroll.scrollTo(0) }
             Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val game = session.game
-                    if (!controls && !editing) {
+                    if (!controls && !editing && !saves) {
                         val fallback = painterResource(R.drawable.mochi_mascot)
                         AsyncImage(game.cover, null, Modifier.size(56.dp, 72.dp),
                             fallback = fallback, error = fallback, placeholder = fallback)
@@ -55,6 +66,7 @@ internal fun PlayerMenu(
                     }
                     Column(Modifier.weight(1f)) {
                         Text(when {
+                            saves -> t("Sauvegardes", "Saves")
                             controls -> t("Modifier les commandes", "Edit controls")
                             editing -> t("Codes de triche", "Cheat codes")
                             else -> game.title
@@ -65,7 +77,9 @@ internal fun PlayerMenu(
                         Icon(Icons.Default.Close, t.close)
                     }
                 }
-                if (controls) {
+                if (saves) {
+                    SavePanel(t, session, ::submit)
+                } else if (controls) {
                     ControlEditor(t, pad, offline, session.game.type, customize, arrange) { controls = false }
                 } else if (editing) {
                     val format = when (session.game.type) {
@@ -112,6 +126,11 @@ internal fun PlayerMenu(
                                 Text(t("Charger", "Load"))
                             }
                         }
+                        FilledTonalButton({ saves = true }, Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.FolderOpen, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(t("Gérer les sauvegardes", "Manage saves"))
+                        }
                         OutlinedButton({ editing = true }, Modifier.fillMaxWidth()) {
                             Text(t("Codes de triche", "Cheat codes"))
                         }
@@ -126,6 +145,11 @@ internal fun PlayerMenu(
                     Slider(level, { volume(it, it == 0f) })
                     OutlinedButton(onClick = { controls = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(t("Modifier les commandes", "Edit controls"))
+                    }
+                    TextButton(onClick = { preferences = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Settings, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(t.settings)
                     }
                     Button(onClick = { if (paused) pause() else close() }, modifier = Modifier.fillMaxWidth()) {
                         Text(t("Retour au jeu", "Back to game"))

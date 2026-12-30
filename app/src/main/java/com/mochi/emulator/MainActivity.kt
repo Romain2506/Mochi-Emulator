@@ -136,6 +136,16 @@ private fun Mochi(library: RomLibrary) {
     fun leave() { active = null; cable = null; change++ }
 
     MochiTheme(darkTheme = dark, themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
+        val showSettings: @Composable (() -> Unit) -> Unit = { leaveSettings ->
+                        SettingsPage(t, volume, dark, haptics, stats, wfc,
+                            onWifi = { wfc = it; prefs.edit().putBoolean("wfc", it).apply() },
+                            onBack = leaveSettings,
+                            onLanguage = { french = it; prefs.edit().putBoolean("fr", it).apply() },
+                            onVolume = { volume = it; prefs.edit().putFloat("volume", it).apply() },
+                            onDark = { dark = it; prefs.edit().putBoolean("dark", it).apply() },
+                            onVibrate = { haptics = it; prefs.edit().putBoolean("vibrate", it).apply() },
+                            onStats = { stats = it; prefs.edit().putBoolean("fps", it).apply() })
+        }
         val session = active
         Surface(Modifier.fillMaxSize(), color = if (session != null) Color.Black else MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -147,22 +157,20 @@ private fun Mochi(library: RomLibrary) {
                                 prefs.edit().putLong("played-" + session.first.id, System.currentTimeMillis()).apply()
                             },
                             onFailure = { leave(); failed = true },
-                            onExit = { leave() })
+                            onExit = { leave() }, settings = showSettings)
                     }
                     settings -> {
                         BackHandler { settings = false }
-                        SettingsPage(t, volume, dark, haptics, stats, wfc,
-                            onWifi = { wfc = it; prefs.edit().putBoolean("wfc", it).apply() },
-                            onBack = { settings = false },
-                            onLanguage = { french = it; prefs.edit().putBoolean("fr", it).apply() },
-                            onVolume = { volume = it; prefs.edit().putFloat("volume", it).apply() },
-                            onDark = { dark = it; prefs.edit().putBoolean("dark", it).apply() },
-                            onVibrate = { haptics = it; prefs.edit().putBoolean("vibrate", it).apply() },
-                            onStats = { stats = it; prefs.edit().putBoolean("fps", it).apply() })
+                        showSettings { settings = false }
                     }
                     else -> LibraryPage(t, games, busy, snackbar,
                         onSettings = { settings = true },
                         onFolder = { folderPicker.launch(null) },
+                        onScan = if (prefs.contains("mochiTree")) ({ importTask {
+                            val result = library.importFolder(MochiFiles(library.context).roms())
+                            t("Jeux lus · ${result.accepted}   Refusés · ${result.rejected}",
+                                "Games read · ${result.accepted}   Rejected · ${result.rejected}")
+                        } }) else null,
                         onCover = { coverId = it.id; coverPicker.launch(arrayOf("image/*")) },
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onFavorite = { prefs.edit().putBoolean("star-" + it.id, !it.favorite).apply(); change++ },

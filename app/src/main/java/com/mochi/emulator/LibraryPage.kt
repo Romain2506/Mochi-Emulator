@@ -43,14 +43,19 @@ private fun Action(icon: ImageVector, label: String, click: () -> Unit) {
 @Composable
 internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snackbar: SnackbarHostState,
     onSettings: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
-    onFolder: () -> Unit, onCover: (Cartridge) -> Unit,
+    onFolder: () -> Unit, onScan: (() -> Unit)?, onCover: (Cartridge) -> Unit,
     onPlay: (Cartridge) -> Unit, onLink: () -> Unit) {
     var folderInfo by remember { mutableStateOf(false) }
     if (folderInfo) AlertDialog(onDismissRequest = { folderInfo = false },
         title = { Text(t("Importer un dossier", "Import a folder")) },
         text = { Text(t("Les ROM de ce dossier et des sous-dossiers seront copiées dans Mochi. Une image JPG, PNG ou WebP du même nom sera utilisée comme jaquette. Sélectionne à nouveau le dossier pour ajouter les nouveaux jeux.",
             "Games in the folder and subfolders will be copied into Mochi. Matching JPG, PNG or WebP images become covers. Select the folder again to add new games.")) },
-        confirmButton = { TextButton(onClick = { folderInfo = false; onFolder() }) { Text(t("Choisir", "Choose")) } },
+        confirmButton = {
+            Column {
+                if (onScan != null) TextButton(onClick = { folderInfo = false; onScan() }) { Text("Mochi Emulator / ROMs") }
+                TextButton(onClick = { folderInfo = false; onFolder() }) { Text(t("Choisir", "Choose")) }
+            }
+        },
         dismissButton = { TextButton(onClick = { folderInfo = false }) { Text(t.close) } })
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -224,6 +229,7 @@ internal fun SettingsPage(t: Labels, volume: Float, dark: Boolean, haptics: Bool
             "Experimental. Enables Internet for DS games on next launch. The third party receives your IP address and game connection data. Only use trusted ROMs."))
         if (wfc) Text(t("Dans le jeu, ouvre les paramètres WFC et choisis le point d'accès melonDS avec DNS automatique. Si nécessaire, utilise 178.62.43.212. Puis rejoins tes amis depuis le jeu.",
             "In the game, choose the melonDS access point in WFC settings with automatic DNS. Use 178.62.43.212 if needed. Then join friends in-game."))
+        StorageSettings(t)
         Text(t("Les jeux et sauvegardes sont privés et locaux. Désinstaller Mochi efface ces copies.",
             "Games and saves are private and local. Uninstalling Mochi removes these copies."),
             style = MaterialTheme.typography.bodySmall)

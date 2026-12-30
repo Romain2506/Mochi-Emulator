@@ -25,11 +25,14 @@ import java.util.concurrent.atomic.AtomicIntegerArray
 import java.util.concurrent.atomic.AtomicReferenceArray
 import java.util.concurrent.locks.LockSupport
 
-internal enum class Event { CAPTURED, CHEATS, CHEATS_BLOCKED, WFC_BLOCKED, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
+internal enum class Event { EXPORTED, IMPORTED, CAPTURED, CHEATS, CHEATS_BLOCKED, WFC_BLOCKED, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
 internal sealed interface Command {
     data object SAVE : Command
     data object RESTORE : Command
-    data class Screenshot(val uri: Uri) : Command
+    data class Screenshot(val uri: Uri? = null) : Command
+    data class Export(val uri: Uri?) : Command
+    data class Import(val uri: Uri) : Command
+    data class Slot(val number: Int, val restore: Boolean) : Command
     data class SetCheats(val codes: List<String>) : Command
 }
 
@@ -80,8 +83,14 @@ internal class Playback(
     private val ram2 = peer?.let { File(context.noBackupFilesDir, it.id + if (it.id == game.id) "-2.sav" else ".sav") }
     private val linkedGb = game.linkable && (peer != null || cable != null)
     private val state = File(context.noBackupFilesDir, game.id + if (game.linkable) ".mgba.state" else ".state")
+    private val files = MochiFiles(context)
+    private var imported = false
+    fun slot(number: Int): File {
+        require(number in 0..3)
+        return if (number == 0) state else File(state.parentFile, state.name + ".$number")
+    }
     private val cheatPolicy = SaveCheatPolicy(ram)
-    private val wfcRequested = ds && RomLibrary(context).prefs.getBoolean("wfc", false)
+    private val wfcRequested = ds && RomLibrary(context).prefs.run { getBoolean("wfc", false) && getBoolean("online-" + game.id, true) }
     val offline = peer == null && cable == null && !wfcRequested
     private val paint = Paint().apply { isFilterBitmap = false }
     private val rect = Rect()
@@ -151,9 +160,12 @@ internal class Playback(
         }
     }
 
+    private fun battery() = gb?.nativeSaveRam() ?: gba?.nativeSaveRam() ?: nds?.nativeSaveRam()
+
     private fun flushRam() {
+        if (imported) return
         try {
-            write(ram, gb?.nativeSaveRam() ?: gba?.nativeSaveRam() ?: nds?.nativeSaveRam())
+            write(ram, battery())
             if (ram2 != null) write(ram2, gb?.nativePeerSave())
         } catch (_: IOException) { signal(Event.SAVE_ERROR) }
     }
@@ -162,6 +174,26 @@ internal class Playback(
         val next = commands.poll() ?: return
         try {
             when (next) {
+                is Command.Export -> {
+                    check(offline)
+                    val data = requireNotNull(battery() ?: read(ram))
+                    require(data.isNotEmpty())
+                    val dest = next.uri ?: files.create(game, false)
+                    requireNotNull(context.contentResolver.openOutputStream(dest)).use { it.write(data) }
+                    signal(Event.EXPORTED)
+                }
+                is Command.Import -> {
+                    check(offline)
+                    val data = context.readDocument(next.uri, 16 * 1024 * 1024)
+                    val previous = battery() ?: read(ram)
+                    require(validBattery(game.type, data.size, previous?.size))
+                    if (previous != null) write(File(ram.parentFile, ram.name + ".bak-" + System.currentTimeMillis()), previous)
+                    // An external save has no verifiable cheat history.
+                    if (ds) cheatPolicy.authorizeCheats(true, true)
+                    write(ram, data)
+                    imported = true
+                    signal(Event.IMPORTED)
+                }
                 is Command.Screenshot -> {
                     val picture = if (other == null) first else {
                         val combined = Bitmap.createBitmap(width, height * 2, Bitmap.Config.ARGB_8888)
@@ -171,7 +203,7 @@ internal class Playback(
                         }
                         combined
                     }
-                    val result = context.contentResolver.openOutputStream(next.uri)?.use {
+                    val result = context.contentResolver.openOutputStream(next.uri ?: files.create(game, true))?.use {
                         picture.compress(Bitmap.CompressFormat.PNG, 100, it)
                     }
                     signal(if (result == true) Event.CAPTURED else Event.SAVE_ERROR)
@@ -191,21 +223,35 @@ internal class Playback(
                     cheatText = validated.joinToString("\n")
                     signal(Event.CHEATS)
                 }
+                is Command.Slot -> {
+                    if (!offline) { signal(Event.SAVE_ERROR); return }
+                    val target = slot(next.number)
+                    if (next.restore) restoreState(target) else saveState(target)
+                }
                 Command.SAVE -> {
                     if (!offline) { signal(Event.SAVE_ERROR); return }
-                    val bytes = gb?.nativeSaveState(0) ?: gba?.nativeSaveState(0) ?: nds?.nativeSaveState(0)
-                    if (bytes == null || bytes.isEmpty()) signal(Event.SAVE_ERROR)
-                    else { write(state, bytes); signal(Event.SAVED) }
+                    saveState(state)
                 }
                 Command.RESTORE -> {
                     if (!offline) { signal(Event.SAVE_ERROR); return }
-                    val bytes = read(state)
-                    val ok = bytes != null && (gb?.nativeLoadState(0, bytes) ?: gba?.nativeLoadState(0, bytes) ?: nds?.nativeLoadState(0, bytes)) == true
-                    signal(if (ok) Event.RESTORED else Event.NO_STATE)
+                    restoreState(state)
                 }
             }
         } catch (_: IOException) { signal(Event.SAVE_ERROR) }
-        catch (_: SecurityException) { signal(Event.SAVE_ERROR) }
+        catch (_: RuntimeException) { signal(Event.SAVE_ERROR) }
+    }
+
+    private fun saveState(target: File) {
+        val bytes = gb?.nativeSaveState(0) ?: gba?.nativeSaveState(0) ?: nds?.nativeSaveState(0)
+        if (bytes == null || bytes.isEmpty()) signal(Event.SAVE_ERROR)
+        else { write(target, bytes); signal(Event.SAVED) }
+    }
+
+    private fun restoreState(target: File) {
+        val bytes = read(target)
+        val ok = bytes != null && (gb?.nativeLoadState(0, bytes) ?: gba?.nativeLoadState(0, bytes)
+            ?: nds?.nativeLoadState(0, bytes)) == true
+        signal(if (ok) Event.RESTORED else Event.NO_STATE)
     }
 
     private fun audioTrack(): AudioTrack? {
@@ -253,6 +299,7 @@ internal class Playback(
             while (!closed) {
                 if (cable != null && !cable.connected) { signal(Event.DISCONNECTED); break }
                 processCommand(first, other)
+                if (imported) break
                 if (paused || background || displays.get(0) == null) {
                     if (!waiting) {
                         track?.pause()

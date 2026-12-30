@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Float, vibrate: Boolean,
-    showFps: Boolean, cable: Cable?, onDisconnect: () -> Unit, onStarted: () -> Unit, onFailure: () -> Unit, onExit: () -> Unit) {
+    showFps: Boolean, cable: Cable?, onDisconnect: () -> Unit, onStarted: () -> Unit, onFailure: () -> Unit, onExit: () -> Unit, settings: @Composable (() -> Unit) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var paused by remember { mutableStateOf(false) }
@@ -39,6 +39,8 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     val session = remember {
         Playback(context.applicationContext, game, peer, cable) { event ->
             val message = when (event) {
+                Event.IMPORTED -> { onExit(); t("Sauvegarde importée. Relance le jeu.", "Save imported. Restart the game.") }
+                Event.EXPORTED -> t("Sauvegarde exportée", "Save exported")
                 Event.CAPTURED -> t("Capture enregistrée", "Screenshot saved")
                 Event.CHEATS -> t("Codes mis à jour", "Cheats updated")
                 Event.CHEATS_BLOCKED -> t("Codes de triche refusés : mode en ligne ou code invalide.", "Cheats blocked: online session or invalid code.")
@@ -108,7 +110,10 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
         }
     }
 
-    fun capture() { screenshot.launch("Mochi-" + System.currentTimeMillis() + ".png") }
+    fun capture() {
+        if (prefs.contains("mochiTree")) session.submit(Command.Screenshot())
+        else screenshot.launch("Mochi-" + System.currentTimeMillis() + ".png")
+    }
     fun turbo(active: Boolean) { speed = active; session.turbo = active }
 
     CompositionLocalProvider(LocalPad provides pad, LocalEditor provides editor) {
@@ -177,7 +182,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
             session.volume = if (mute) 0f else value
         },
         turbo = ::turbo,
-        customize = ::saveOptions, arrange = { backAt = 0L; editor = PadEditor(savedPad) },
+        settings = settings, customize = ::saveOptions, arrange = { backAt = 0L; editor = PadEditor(savedPad) },
         dismiss = {
             if (backAt > 0 && android.os.SystemClock.elapsedRealtime() - backAt < 1600L) onExit()
             else showMenu(false)
