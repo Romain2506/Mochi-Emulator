@@ -230,6 +230,13 @@ list(FILTER MGBA_ALL_SOURCES EXCLUDE REGEX ".*/vfs-devlist\.")
 list(FILTER MGBA_ALL_SOURCES EXCLUDE REGEX ".*/vfs-file\.")
 list(FILTER MGBA_ALL_SOURCES EXCLUDE REGEX ".*/vfs-zip\.")
 
+# MINIMAL_CORE=1 has no video-log API (mCore.startVideoLog / endVideoLog).
+# The broad source globs must not reintroduce the full-core video logger.
+list(FILTER MGBA_ALL_SOURCES EXCLUDE REGEX "/feature/video-logger[.]c$")
+list(FILTER MGBA_ALL_SOURCES EXCLUDE REGEX "/feature/thread-proxy[.]c$")
+# Desktop updater executable is never part of the Android core library.
+list(FILTER MGBA_ALL_SOURCES EXCLUDE REGEX "/feature/updater-main[.]c$")
+
 # Remove duplicates
 list(REMOVE_DUPLICATES MGBA_ALL_SOURCES)
 
@@ -246,6 +253,8 @@ file(GLOB GBA_BACKENDS
     mgba/src/gba/cart/*.c mgba/src/gba/cheats/*.c mgba/src/gba/sio/*.c
     mgba/src/gba/renderers/*.c mgba/src/gba/extra/*.c mgba/src/third-party/blip_buf/*.c)
 list(FILTER GBA_BACKENDS EXCLUDE REGEX "/gl[.]c$")
+# Full-core video logging proxy depends on the excluded video logger.
+list(FILTER GBA_BACKENDS EXCLUDE REGEX "/gba/extra/proxy[.]c$")
 add_library(mgba_static STATIC ${MGBA_ALL_SOURCES} ${GBA_BACKENDS})
 
 # Target properties
@@ -259,7 +268,9 @@ set_target_properties(mgba_static PROPERTIES
 )
 
 # Append after COMPILE_DEFINITIONS so the GBA factory and JNI use the same ABI.
-target_compile_definitions(mgba_static PUBLIC M_CORE_GBA MINIMAL_CORE=1)
+target_compile_definitions(mgba_static PUBLIC M_CORE_GBA MINIMAL_CORE=1 DISABLE_THREADING)
+# The Kotlin playback worker runs frames; upstream minimal cores disable the
+# threaded video logger proxy that depends on the full-core API.
 
 # Include directories for the static library
 target_include_directories(mgba_static PUBLIC

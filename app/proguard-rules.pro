@@ -97,6 +97,12 @@
 -dontwarn io.reactivex.**
 -dontwarn com.google.gson.**
 
+# Error Prone's compile-time annotation metadata references this JDK-only enum.
+# It is not part of Android's runtime; suppress only this verified R8 warning.
+-dontwarn javax.lang.model.element.Modifier
+# SLF4J 1.x falls back to a no-op MDC when no optional binding is installed.
+-dontwarn org.slf4j.impl.StaticMDCBinder
+
 # Keep names for reflection
 -keepattributes Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable,AnnotationDefault,*Annotation*,Exceptions
 
