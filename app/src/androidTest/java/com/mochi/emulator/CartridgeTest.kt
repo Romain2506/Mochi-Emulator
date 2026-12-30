@@ -27,6 +27,7 @@ class CartridgeTest {
         fun emit(vararg bytes: Int) { bytes.forEach { rom[pc++] = it.toByte() } }
         fun out(port: Int, value: Int) = emit(0x3e, value, 0xe0, port)
         emit(0xc3, 0x50, 1)
+        byteArrayOf(0xce.toByte(), 0xed.toByte(), 0x66, 0x66).copyInto(rom, 0x104)
         rom[0x14d] = -25
         pc = 0x150
         emit(0xf3)
@@ -175,6 +176,30 @@ class CartridgeTest {
         }
     }
 
+    @Test fun gbAndColorStateAndBattery() {
+        for (type in listOf(MgbaCore.CONSOLE_GB, MgbaCore.CONSOLE_GBC)) {
+            val core = MgbaCore(context)
+            val rom = cartridge()
+            if (type == MgbaCore.CONSOLE_GBC) rom[0x143] = 0x80.toByte()
+            rom[0x147] = 3
+            rom[0x149] = 2
+            rom[0x14d] = (0x134..0x14c).fold(0) { n, i -> n - rom[i] - 1 }.toByte()
+            try {
+                assertTrue(core.nativeInitialize(context.assets))
+                assertTrue(core.nativeLoadGameFromBytes(rom, "Probe.gb", type))
+                core.nativeStart()
+                repeat(6) { assertTrue(core.nativeStep(screen, audio, 0) >= 0) }
+                assertTrue(core.nativeStep(screen, audio, 1) > 0)
+                val state = requireNotNull(core.nativeSaveState(0))
+                assertTrue(core.nativeLoadState(0, state))
+                val battery = requireNotNull(core.nativeSaveRam())
+                battery[0] = 37
+                assertTrue(core.nativeLoadRam(battery))
+                assertArrayEquals(battery, core.nativeSaveRam())
+            } finally { core.nativeRelease() }
+        }
+    }
+
     @Test fun advanceFrames() {
         val gba = MgbaCore(context)
         val rom = ByteArray(32768)
@@ -244,7 +269,7 @@ class CartridgeTest {
             ui.onNodeWithText("Appliquer").performClick()
             ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("Sauver").performScrollTo().performClick()
-            val state = File(context.noBackupFilesDir, library.list().single { it.title == "Probe" }.id + ".state")
+            val state = File(context.noBackupFilesDir, library.list().single { it.title == "Probe" }.id + ".mgba.state")
             ui.waitUntil(5000) { state.length() > 0 }
             ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("Charger").performScrollTo().performClick()

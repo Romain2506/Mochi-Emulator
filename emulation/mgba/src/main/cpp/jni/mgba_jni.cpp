@@ -64,16 +64,26 @@ public:
 
     bool initialize(JNIEnv* env, jobject assetManager) {
         assetManager_ = AAssetManager_fromJava(env, assetManager);
-        core_ = mCoreCreate(mPLATFORM_GBA);
+        return selectConsole(0);
+    }
+
+    bool selectConsole(int type) {
+        if (type < 0 || type > 2 || running_) return false;
+        const auto platform = type == 0 ? mPLATFORM_GBA : mPLATFORM_GB;
+        if (core_ && core_->platform(core_) == platform) return true;
+        cleanup();
+        core_ = mCoreCreate(platform);
         if (!core_) return false;
         if (!core_->init(core_)) { free(core_); core_ = nullptr; return false; }
         mCoreInitConfig(core_, "android");
         mCoreConfigSetDefaultIntValue(&core_->config, "volume", 0x100);
         mCoreConfigSetDefaultIntValue(&core_->config, "skipBios", 1);
         mCoreConfigSetDefaultIntValue(&core_->config, "useBios", 0);
+        mCoreConfigSetDefaultIntValue(&core_->config, "sgb.borders", 0);
         mCoreLoadForeignConfig(core_, &core_->config);
-        videoBuffer_.resize(240 * 160);
-        core_->setVideoBuffer(core_, videoBuffer_.data(), 240);
+        const bool gb = platform == mPLATFORM_GB;
+        videoBuffer_.resize(gb ? 160 * 144 : 240 * 160);
+        core_->setVideoBuffer(core_, videoBuffer_.data(), gb ? 160 : 240);
         return true;
     }
 
@@ -101,6 +111,7 @@ public:
             blip_set_rates(core_->getAudioChannel(core_, i), core_->frequency(core_), 32768);
     }
 
+    size_t screenBytes() const { return videoBuffer_.size() * sizeof(uint32_t); }
     mCore* instance() { return core_; }
 
     int step(uint32_t* video, int16_t* pcm, int keys) {
@@ -162,6 +173,12 @@ public:
 
     bool loadRam(const std::vector<uint8_t>& data) {
         if (!core_) return false;
+        if (core_->platform(core_) == mPLATFORM_GB) {
+            void* existing = nullptr;
+            size_t expected = core_->savedataClone(core_, &existing);
+            free(existing);
+            if (!expected || expected != data.size()) return false;
+        }
         return core_->savedataRestore(core_, data.data(), data.size(), true);
     }
 
@@ -234,12 +251,12 @@ public:
             // Convert from mGBA format (XBGR8) to RGBA8888
             const uint32_t* src = static_cast<const uint32_t*>(pixels);
             uint8_t* dst = buffer;
-            int srcWidth = 240;
-            int srcHeight = 160;
+            int srcWidth = core_->platform(core_) == mPLATFORM_GB ? 160 : 240;
+            int srcHeight = core_->platform(core_) == mPLATFORM_GB ? 144 : 160;
 
             for (int y = 0; y < height && y < srcHeight; ++y) {
                 for (int x = 0; x < width && x < srcWidth; ++x) {
-                    uint32_t pixel = src[y * (stride / 4) + x];
+                    uint32_t pixel = src[y * stride + x];
                     // mGBA uses XBGR8, convert to RGBA8888
                     int idx = (y * width + x) * 4;
                     dst[idx] = (pixel >> 16) & 0xFF;     // R
@@ -340,7 +357,7 @@ extern "C" {
 JNIEXPORT jint JNICALL
 Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeStep(
     JNIEnv* env, jobject thiz, jobject screen, jobject audio, jint keys) {
-    if (env->GetDirectBufferCapacity(screen) < 240*160*4 ||
+    if (env->GetDirectBufferCapacity(screen) < static_cast<jlong>(getCore()->screenBytes()) ||
         env->GetDirectBufferCapacity(audio) < 4096) return -1;
     return getCore()->step(static_cast<uint32_t*>(env->GetDirectBufferAddress(screen)),
         static_cast<int16_t*>(env->GetDirectBufferAddress(audio)), keys);
@@ -360,7 +377,7 @@ Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeLoadGame(
 
     MgbaCore* core = getCore();
     const char* pathStr = env->GetStringUTFChars(path, nullptr);
-    bool result = core->loadGame(pathStr);
+    bool result = core->selectConsole(consoleType) && core->loadGame(pathStr);
     env->ReleaseStringUTFChars(path, pathStr);
     return result ? JNI_TRUE : JNI_FALSE;
 }
@@ -373,7 +390,7 @@ Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeLoadGameFromBytes(
     jsize size = env->GetArrayLength(data);
     jbyte* bytes = env->GetByteArrayElements(data, nullptr);
 
-    bool result = core->loadGameFromMemory(reinterpret_cast<const uint8_t*>(bytes), size);
+    bool result = core->selectConsole(consoleType) && core->loadGameFromMemory(reinterpret_cast<const uint8_t*>(bytes), size);
 
     env->ReleaseByteArrayElements(data, bytes, JNI_ABORT);
     return result ? JNI_TRUE : JNI_FALSE;
@@ -642,6 +659,7 @@ Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeRelease(
 extern "C" JNIEXPORT jint JNICALL
 Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeCableStep(
     JNIEnv* env, jobject thiz, jobject screen, jobject audio, jint keys, jobject cable, jboolean host) {
+    if (!getCore()->instance() || getCore()->instance()->platform(getCore()->instance()) != mPLATFORM_GBA) return -1;
     if (!beginCableFrame(getCore()->instance(), env, cable, host)) return -1;
     auto frames = Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeStep(env, thiz, screen, audio, keys);
     endCableFrame();

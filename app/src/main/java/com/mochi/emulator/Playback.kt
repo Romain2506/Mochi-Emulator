@@ -78,7 +78,8 @@ internal class Playback(
     private var nds: MelondsCore? = null
     private val ram = File(context.noBackupFilesDir, game.id + ".sav")
     private val ram2 = peer?.let { File(context.noBackupFilesDir, it.id + if (it.id == game.id) "-2.sav" else ".sav") }
-    private val state = File(context.noBackupFilesDir, game.id + ".state")
+    private val linkedGb = game.linkable && (peer != null || cable != null)
+    private val state = File(context.noBackupFilesDir, game.id + if (game.linkable) ".mgba.state" else ".state")
     private val cheatPolicy = SaveCheatPolicy(ram)
     private val wfcRequested = ds && RomLibrary(context).prefs.getBoolean("wfc", false)
     val offline = peer == null && cable == null && !wfcRequested
@@ -88,7 +89,7 @@ internal class Playback(
     private fun open() {
         val assets = context.assets
         when {
-            game.linkable -> {
+            linkedGb -> {
                 val core = GambatteCore(context)
                 gb = core
                 check(core.nativeInitialize(assets))
@@ -121,7 +122,12 @@ internal class Playback(
                 val core = MgbaCore(context)
                 gba = core
                 check(core.nativeInitialize(assets))
-                check(core.nativeLoadGameFromBytes(game.file.readBytes(), game.file.name, 0))
+                val console = when (game.type) {
+                    "gb" -> MgbaCore.CONSOLE_GB
+                    "gbc" -> MgbaCore.CONSOLE_GBC
+                    else -> MgbaCore.CONSOLE_GBA
+                }
+                check(core.nativeLoadGameFromBytes(game.file.readBytes(), game.file.name, console))
                 read(ram)?.let { check(core.nativeLoadRam(it)) }
                 core.nativeStart()
             }
@@ -229,7 +235,7 @@ internal class Playback(
     }
 
     private fun play() {
-        val format = if (game.linkable) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
+        val format = if (linkedGb) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
         val first = Bitmap.createBitmap(width, height, format)
         val other = if (peer != null || ds) Bitmap.createBitmap(width, height, format) else null
         val pixels = ByteBuffer.allocateDirect(width * height * 4)

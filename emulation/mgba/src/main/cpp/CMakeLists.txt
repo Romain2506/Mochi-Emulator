@@ -250,6 +250,7 @@ endif()
 
 # Create static library
 file(GLOB GBA_BACKENDS
+    mgba/src/gb/renderers/*.c mgba/src/gb/sio/*.c
     mgba/src/gba/cart/*.c mgba/src/gba/cheats/*.c mgba/src/gba/sio/*.c
     mgba/src/gba/renderers/*.c mgba/src/gba/extra/*.c mgba/src/third-party/blip_buf/*.c)
 list(FILTER GBA_BACKENDS EXCLUDE REGEX "/gl[.]c$")
@@ -268,7 +269,7 @@ set_target_properties(mgba_static PROPERTIES
 )
 
 # Append after COMPILE_DEFINITIONS so the GBA factory and JNI use the same ABI.
-target_compile_definitions(mgba_static PUBLIC M_CORE_GBA MINIMAL_CORE=1 DISABLE_THREADING)
+target_compile_definitions(mgba_static PUBLIC M_CORE_GBA M_CORE_GB MINIMAL_CORE=1 DISABLE_THREADING)
 # The Kotlin playback worker runs frames; upstream minimal cores disable the
 # threaded video logger proxy that depends on the full-core API.
 
