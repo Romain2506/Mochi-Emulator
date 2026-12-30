@@ -21,7 +21,14 @@ internal fun decodeLayout(raw: String): Map<String, Placement> = buildMap {
 }
 
 internal data class PadKey(val id: String, val mask: Int, val x: Float, val y: Float, val rx: Float, val ry: Float) {
-    fun overlaps(other: PadKey) = abs(x - other.x) < rx + other.rx && abs(y - other.y) < ry + other.ry
+    private val round get() = id != "D" && rx == ry
+
+    fun overlaps(other: PadKey): Boolean {
+        val dx = abs(x - other.x)
+        val dy = abs(y - other.y)
+        if (round && other.round) return dx * dx + dy * dy < (rx + other.rx) * (rx + other.rx)
+        return dx < rx + other.rx && dy < ry + other.ry
+    }
 
     fun contains(px: Float, py: Float) = abs(px - x) <= rx && abs(py - y) <= ry
 
@@ -88,14 +95,16 @@ internal fun padKeys(type: String, side: Side, w: Int, h: Int, scale: Float, swa
         key("START", w - span * (if (shoulder) .75f else .5f), top, topWidth, r * .83f)
         val x = w - span * .5f
         if (type == "nds") {
-            val gap = unit * 2.92f
-            key("X", x, cy - gap, r)
-            key("Y", x - gap, cy, r)
-            key("B", x, cy + gap, r)
-            key("A", x + gap, cy, r)
+            val gap = unit * 2.66f
+            val radius = min(r * 1.34f, unit * 1.53f)
+            val center = min(cy, h - gap - radius - unit * .12f)
+            key("X", x, center - gap, radius)
+            key("Y", x - gap, center, radius)
+            key("B", x, center + gap, radius)
+            key("A", x + gap, center, radius)
         } else {
-            key("B", x - unit * 1.85f, cy + unit, r * 1.43f)
-            key("A", x + unit * 1.85f, cy - unit, r * 1.43f)
+            key("B", x - unit * 2.08f, cy + unit, r * 1.68f)
+            key("A", x + unit * 2.08f, cy - unit, r * 1.68f)
         }
     }
 }

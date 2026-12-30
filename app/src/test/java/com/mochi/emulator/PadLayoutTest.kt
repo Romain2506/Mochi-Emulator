@@ -13,6 +13,20 @@ class PadLayoutTest {
         check(cross.input(220f, 100f) == 0)
     }
 
+    @Test fun largerActionButtonsHaveRoomForThumbs() {
+        for (type in listOf("gb", "gbc", "gba", "nds")) {
+            for (combo in listOf("", "A+B")) for (scale in listOf(.8f, 1f, 1.2f)) {
+                val keys = padKeys(type, Side.BOTH, 360, 248, scale, false, combo, emptyMap())
+                for (key in keys.filter { it.id in setOf("A", "B", "X", "Y") }) {
+                    val minimum = if (type == "nds") 56 else 70
+                    check(key.rx * 2 >= minimum * scale.coerceAtMost(1f)) { "$type $key" }
+                    check(key.input(key.x + key.rx * .97f, key.y) == key.mask)
+                    check(keys.none { it != key && it.overlaps(key) })
+                }
+            }
+        }
+    }
+
     @Test fun layoutsFitAndInputsAgree() {
         for (type in listOf("gb", "gbc", "gba", "nds")) {
             for ((width, height) in listOf(320 to 225, 412 to 300, 180 to 260, 192 to 140, 600 to 300)) {

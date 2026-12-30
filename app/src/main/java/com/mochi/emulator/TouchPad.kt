@@ -99,7 +99,7 @@ internal class TouchPad(context: Context, private val session: Playback, private
     private fun drag(event: MotionEvent, edit: PadEditor) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val key = keys.lastOrNull { it.contains(event.x, event.y) } ?: return
+                val key = keys.lastOrNull { if (it.id == "D") it.contains(event.x, event.y) else it.input(event.x, event.y) != 0 } ?: return
                 dragging = key
                 offsetX = key.x - event.x
                 offsetY = key.y - event.y
