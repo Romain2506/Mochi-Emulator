@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     outputs:
       android_ok: ${{ steps.build.outcome == 'success' && steps.device.outcome == 'success' }}
@@ -134,7 +134,7 @@ jobs:
     strategy:
       matrix:
         channel: ${{ fromJSON((needs.verify.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.build_type == 'release')) && '["debug","release"]' || '["debug"]') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 8
     environment: ${{ matrix.channel == 'release' && 'mochi-release' || 'mochi-signing' }}
     permissions:
