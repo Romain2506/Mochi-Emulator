@@ -96,6 +96,7 @@ internal fun PlayerMenu(
                     OutlinedTextField(text, { if (it.length <= 1024) text = it }, Modifier.fillMaxWidth(),
                         minLines = 3, maxLines = 7, isError = lines == null,
                         label = { Text(t("Codes de cette session", "Session codes")) })
+                    CheatShelf(t, session, text) { text = it }
                     if (lines == null) Text(t("Format ou adresse non pris en charge.", "Unsupported code or address."),
                         color = MaterialTheme.colorScheme.error)
                     Row {
@@ -164,7 +165,7 @@ internal fun PlayerMenu(
 }
 
 @Composable
-private fun Option(label: String, current: Boolean, update: (Boolean) -> Unit) {
+internal fun Option(label: String, current: Boolean, update: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(current, role = Role.Switch, onValueChange = update),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
