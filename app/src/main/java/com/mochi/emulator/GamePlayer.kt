@@ -47,6 +47,8 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
             val message = when (event) {
                 Event.CAPTURED -> t("Capture enregistrée", "Screenshot saved")
                 Event.CHEATS -> t("Codes mis à jour", "Cheats updated")
+                Event.CHEATS_BLOCKED -> t("Codes de triche refusés : mode en ligne ou code invalide.", "Cheats blocked: online session or invalid code.")
+                Event.WFC_BLOCKED -> t("Wiimmfi désactivé pour cette sauvegarde : historique de triche détecté ou inaccessible. Jeu hors ligne.", "Wiimmfi disabled for this save: cheat history detected or unavailable. Playing offline.")
                 Event.STARTED -> { ready = true; onStarted(); null }
                 Event.DISCONNECTED -> { onDisconnect(); null }
                 Event.ERROR -> { onFailure(); null }
@@ -79,8 +81,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     val prefs = remember { RomLibrary(context.applicationContext).prefs }
     var pad by remember { mutableStateOf(PadOptions.read(prefs, game.type)) }
     val padScale = pad.size
-    val solo = peer == null && cable == null
-    val offline = solo && !(session.ds && prefs.getBoolean("wfc", false))
+    val offline = session.offline
     val screenshot = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         if (uri != null) session.submit(Command.Screenshot(uri))
     }

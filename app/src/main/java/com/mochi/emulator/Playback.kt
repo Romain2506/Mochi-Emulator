@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicIntegerArray
 import java.util.concurrent.atomic.AtomicReferenceArray
 import java.util.concurrent.locks.LockSupport
 
-internal enum class Event { CAPTURED, CHEATS, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
+internal enum class Event { CAPTURED, CHEATS, CHEATS_BLOCKED, WFC_BLOCKED, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
 internal sealed interface Command {
     data object SAVE : Command
     data object RESTORE : Command
@@ -56,7 +56,8 @@ internal class Playback(
     @Volatile var background = false
     @Volatile var volume = 0.8f
     @Volatile var fps = 0
-    var cheatText = ""
+    @Volatile var cheatText = ""
+        private set
     @Volatile var turbo = false
     private val commands = java.util.concurrent.ArrayBlockingQueue<Command>(4)
     fun submit(cmd: Command) {
@@ -72,6 +73,9 @@ internal class Playback(
     private val ram = File(context.noBackupFilesDir, game.id + ".sav")
     private val ram2 = peer?.let { File(context.noBackupFilesDir, it.id + if (it.id == game.id) "-2.sav" else ".sav") }
     private val state = File(context.noBackupFilesDir, game.id + ".state")
+    private val cheatPolicy = SaveCheatPolicy(ram)
+    private val wfcRequested = ds && RomLibrary(context).prefs.getBoolean("wfc", false)
+    val offline = peer == null && cable == null && !wfcRequested
     private val paint = Paint().apply { isFilterBitmap = false }
     private val rect = Rect()
 
@@ -99,7 +103,9 @@ internal class Playback(
                     identity = java.security.SecureRandom().nextInt(0xffffff) + 1
                     prefs.edit().putInt("wifiId", identity).apply()
                 }
-                core.nativeWifi(prefs.getBoolean("wfc", false), context.noBackupFilesDir.path, identity)
+                val online = cheatPolicy.allowsWfc(wfcRequested)
+                if (wfcRequested && !online) signal(Event.WFC_BLOCKED)
+                core.nativeWifi(online, context.noBackupFilesDir.path, identity)
                 check(core.nativeInitialize(assets, "", ""))
                 check(core.nativeLoadGame(game.file.absolutePath))
                 read(ram)?.let { check(core.nativeLoadRam(it)) }
@@ -159,20 +165,28 @@ internal class Playback(
                     signal(if (result == true) Event.CAPTURED else Event.SAVE_ERROR)
                 }
                 is Command.SetCheats -> {
-                    val codes = next.codes.toTypedArray()
+                    val validated = cheatLines(game.type, next.codes.joinToString("\n"))
+                    if (validated == null || !cheatPolicy.authorizeCheats(offline, validated.isNotEmpty())) {
+                        signal(Event.CHEATS_BLOCKED)
+                        return
+                    }
+                    val codes = validated.toTypedArray()
                     val descriptions = Array(codes.size) { "" }
                     val enabled = BooleanArray(codes.size) { true }
                     gb?.nativeSetCheats(codes, descriptions, enabled)
                     gba?.nativeSetCheats(codes, descriptions, IntArray(codes.size), enabled)
                     nds?.nativeSetCheats(codes, descriptions, enabled)
+                    cheatText = validated.joinToString("\n")
                     signal(Event.CHEATS)
                 }
                 Command.SAVE -> {
+                    if (!offline) { signal(Event.SAVE_ERROR); return }
                     val bytes = gb?.nativeSaveState(0) ?: gba?.nativeSaveState(0) ?: nds?.nativeSaveState(0)
                     if (bytes == null || bytes.isEmpty()) signal(Event.SAVE_ERROR)
                     else { write(state, bytes); signal(Event.SAVED) }
                 }
                 Command.RESTORE -> {
+                    if (!offline) { signal(Event.SAVE_ERROR); return }
                     val bytes = read(state)
                     val ok = bytes != null && (gb?.nativeLoadState(0, bytes) ?: gba?.nativeLoadState(0, bytes) ?: nds?.nativeLoadState(0, bytes)) == true
                     signal(if (ok) Event.RESTORED else Event.NO_STATE)

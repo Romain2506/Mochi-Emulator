@@ -75,6 +75,9 @@ internal fun PlayerMenu(
                     Text(format)
                     Text(t("Une ligne par code. Utilise des codes compatibles et sauvegarde avant de les activer.",
                         "One code per line. Use compatible codes and save first."))
+                    if (session.ds) Text(t("Activer un code de triche rendra cette sauvegarde définitivement incompatible avec Wiimmfi dans Mochi. Effacer les codes ne retire pas ce verrou.",
+                        "Applying a cheat permanently disables Wiimmfi for this save in Mochi. Clearing codes does not remove this lock."),
+                        color = MaterialTheme.colorScheme.error)
                     OutlinedTextField(text, { if (it.length <= 1024) text = it }, Modifier.fillMaxWidth(),
                         minLines = 3, maxLines = 7, isError = lines == null,
                         label = { Text(t("Codes de cette session", "Session codes")) })
@@ -85,7 +88,6 @@ internal fun PlayerMenu(
                         Spacer(Modifier.weight(1f))
                         Button(enabled = lines != null, onClick = {
                             if (lines != null) {
-                                session.cheatText = lines.joinToString("\n")
                                 submit(Command.SetCheats(lines))
                             }
                         }) { Text(t("Appliquer", "Apply")) }
