@@ -247,7 +247,6 @@ file(GLOB GBA_BACKENDS
     mgba/src/gba/renderers/*.c mgba/src/gba/extra/*.c mgba/src/third-party/blip_buf/*.c)
 list(FILTER GBA_BACKENDS EXCLUDE REGEX "/gl[.]c$")
 add_library(mgba_static STATIC ${MGBA_ALL_SOURCES} ${GBA_BACKENDS})
-target_compile_definitions(mgba_static PUBLIC M_CORE_GBA MINIMAL_CORE=1)
 
 # Target properties
 set_target_properties(mgba_static PROPERTIES
@@ -258,6 +257,9 @@ set_target_properties(mgba_static PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     COMPILE_DEFINITIONS "MGBA_CORE;MGBA_INTERNAL;HAVE_CONFIG_H;_GNU_SOURCE;HAVE_STRTOF_L=1;HAVE_LOCALE=1"
 )
+
+# Append after COMPILE_DEFINITIONS so the GBA factory and JNI use the same ABI.
+target_compile_definitions(mgba_static PUBLIC M_CORE_GBA MINIMAL_CORE=1)
 
 # Include directories for the static library
 target_include_directories(mgba_static PUBLIC

@@ -121,7 +121,12 @@ class CartridgeTest {
         try {
             val listener = executor.submit<Cable> { server.direct(true, "", null) { offer.add(it) } }
             val code = requireNotNull(offer.poll(15, java.util.concurrent.TimeUnit.SECONDS))
-            val guest = client.direct(true, "127.0.0.1", code) { error("Unexpected invitation") }
+            val guest = try {
+                client.direct(true, "127.0.0.1", code) { error("Unexpected invitation") }
+            } catch (e: Exception) {
+                if (listener.isDone) listener.get()
+                throw e
+            }
             val host = listener.get(10, java.util.concurrent.TimeUnit.SECONDS)
             fun respond(value: Int) = executor.submit<Int> {
                 var received = -1

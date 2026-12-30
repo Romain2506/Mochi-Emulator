@@ -30,7 +30,7 @@ internal class Connection : Closeable {
     companion object {
         const val PORT = 41762
         private val service = UUID.fromString("6b164953-603a-4211-9aea-bd2ce4a4479c")
-        private const val ALIAS = "mochi-link-tls"
+        private const val ALIAS = "mochi-link-tls-v2"
         private const val FLAGS = Base64.NO_WRAP or Base64.URL_SAFE
     }
 
@@ -98,7 +98,9 @@ internal class Connection : Closeable {
                 KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").apply {
                     initialize(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
                         .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
-                        .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512)
+                        // Conscrypt hashes the handshake before asking AndroidKeyStore to sign it.
+                        .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256,
+                            KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512)
                         .build())
                     generateKeyPair()
                 }
