@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
@@ -24,8 +25,13 @@ import java.util.concurrent.atomic.AtomicIntegerArray
 import java.util.concurrent.atomic.AtomicReferenceArray
 import java.util.concurrent.locks.LockSupport
 
-internal enum class Event { DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
-internal enum class Command { SAVE, RESTORE }
+internal enum class Event { CAPTURED, CHEATS, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
+internal sealed interface Command {
+    data object SAVE : Command
+    data object RESTORE : Command
+    data class Screenshot(val uri: Uri) : Command
+    data class SetCheats(val codes: List<String>) : Command
+}
 
 internal class Playback(
     private val context: Context,
@@ -50,7 +56,12 @@ internal class Playback(
     @Volatile var background = false
     @Volatile var volume = 0.8f
     @Volatile var fps = 0
-    @Volatile var command: Command? = null
+    var cheatText = ""
+    @Volatile var turbo = false
+    private val commands = java.util.concurrent.ArrayBlockingQueue<Command>(4)
+    fun submit(cmd: Command) {
+        if (!commands.offer(cmd)) signal(Event.SAVE_ERROR)
+    }
     @Volatile private var closed = false
 
     private val main = Handler(Looper.getMainLooper())
@@ -129,23 +140,46 @@ internal class Playback(
         } catch (_: IOException) { signal(Event.SAVE_ERROR) }
     }
 
-    private fun processCommand() {
-        val next = command ?: return
-        command = null
+    private fun processCommand(first: Bitmap, other: Bitmap?) {
+        val next = commands.poll() ?: return
         try {
             when (next) {
+                is Command.Screenshot -> {
+                    val picture = if (other == null) first else {
+                        val combined = Bitmap.createBitmap(width, height * 2, Bitmap.Config.ARGB_8888)
+                        android.graphics.Canvas(combined).apply {
+                            drawBitmap(first, 0f, 0f, null)
+                            drawBitmap(other, 0f, height.toFloat() / 2f, null)
+                        }
+                        combined
+                    }
+                    val result = context.contentResolver.openOutputStream(next.uri)?.use {
+                        picture.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                    signal(if (result == true) Event.CAPTURED else Event.SAVE_ERROR)
+                }
+                is Command.SetCheats -> {
+                    val codes = next.codes.toTypedArray()
+                    val descriptions = Array(codes.size) { "" }
+                    val enabled = BooleanArray(codes.size) { true }
+                    gb?.nativeSetCheats(codes, descriptions, enabled)
+                    gba?.nativeSetCheats(codes, descriptions, IntArray(codes.size), enabled)
+                    nds?.nativeSetCheats(codes, descriptions, enabled)
+                    signal(Event.CHEATS)
+                }
                 Command.SAVE -> {
-                    val bytes = gb?.nativeSaveState(0) ?: gba?.nativeSaveState(0)
+                    val bytes = gb?.nativeSaveState(0) ?: gba?.nativeSaveState(0) ?: nds?.nativeSaveState(0)
                     if (bytes == null || bytes.isEmpty()) signal(Event.SAVE_ERROR)
                     else { write(state, bytes); signal(Event.SAVED) }
                 }
                 Command.RESTORE -> {
                     val bytes = read(state)
-                    val ok = bytes != null && (gb?.nativeLoadState(0, bytes) ?: gba?.nativeLoadState(0, bytes)) == true
+                    val ok = bytes != null && (gb?.nativeLoadState(0, bytes) ?: gba?.nativeLoadState(0, bytes) ?: nds?.nativeLoadState(0, bytes)) == true
                     signal(if (ok) Event.RESTORED else Event.NO_STATE)
                 }
             }
         } catch (_: IOException) { signal(Event.SAVE_ERROR) }
+        catch (_: SecurityException) { signal(Event.SAVE_ERROR) }
     }
 
     private fun audioTrack(): AudioTrack? {
@@ -192,7 +226,7 @@ internal class Playback(
         try {
             while (!closed) {
                 if (cable != null && !cable.connected) { signal(Event.DISCONNECTED); break }
-                processCommand()
+                processCommand(first, other)
                 if (paused || background || displays.get(0) == null) {
                     if (!waiting) {
                         track?.pause()
@@ -224,14 +258,19 @@ internal class Playback(
                         nativeAudio(sound)
                     }
                 check(count in 0..1024)
-                first.copyPixelsFromBuffer(pixels)
-                draw(0, first)
-                if (other != null) {
-                    other.copyPixelsFromBuffer(lower)
-                    draw(1, other)
+                val fast = turbo
+                if (!fast || frames % 2 == 0) {
+                    first.copyPixelsFromBuffer(pixels)
+                    draw(0, first)
+                    if (other != null) {
+                        other.copyPixelsFromBuffer(lower)
+                        draw(1, other)
+                    }
                 }
                 if (count > 0 && track != null) {
-                    val written = track.write(sound, count * 4, AudioTrack.WRITE_BLOCKING)
+                    val samples = if (fast) count / 2 else count
+                    if (fast) for (i in 0 until samples) sound.putInt(i * 4, sound.getInt(i * 8))
+                    val written = track.write(sound, samples * 4, AudioTrack.WRITE_BLOCKING)
                     if (written < 0) { track.release(); track = null; signal(Event.AUDIO_ERROR) }
                 }
                 if (!started) {
@@ -246,7 +285,8 @@ internal class Playback(
                     last = now
                 }
                 if (now - savedAt >= 15_000_000_000L) { flushRam(); savedAt = now }
-                deadline = maxOf(now - 16_000_000L, deadline + if (ds) 16_715_000L else 16_742_706L)
+                val period = if (ds) 16_715_000L else 16_742_706L
+                deadline = maxOf(now - period, deadline + if (fast) period / 2 else period)
                 LockSupport.parkNanos(deadline - System.nanoTime())
             }
         } finally {

@@ -11,6 +11,8 @@ import android.view.SurfaceView
 import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -44,6 +46,8 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     val session = remember {
         Playback(context.applicationContext, game, peer, cable) { event ->
             val message = when (event) {
+                Event.CAPTURED -> t("Capture enregistrée", "Screenshot saved")
+                Event.CHEATS -> t("Codes mis à jour", "Cheats updated")
                 Event.STARTED -> { ready = true; onStarted(); null }
                 Event.DISCONNECTED -> { onDisconnect(); null }
                 Event.ERROR -> { onFailure(); null }
@@ -70,71 +74,91 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     LaunchedEffect(session, showFps) {
         if (showFps) while (true) { delay(1000); fps = session.fps }
     }
+    var menu by remember { mutableStateOf(false) }
+    var speed by remember { mutableStateOf(false) }
+    var level by remember { mutableFloatStateOf(volume) }
+    val prefs = remember { RomLibrary(context.applicationContext).prefs }
+    val sizeKey = "padSize-" + game.type
+    var padScale by remember { mutableFloatStateOf(prefs.getFloat(sizeKey, 1f)) }
+    val solo = peer == null && cable == null
+    val offline = solo && !(session.ds && prefs.getBoolean("wfc", false))
+    val screenshot = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null) session.submit(Command.Screenshot(uri))
+    }
+    fun showMenu(open: Boolean) {
+        menu = open
+        session.clearInput()
+        session.paused = paused || (open && cable == null)
+    }
     fun togglePause() {
         paused = !paused
-        session.clearInput()
-        session.paused = paused
+        showMenu(false)
     }
-    BackHandler { if (paused) onExit() else togglePause() }
+    BackHandler { if (ready) showMenu(!menu) else onExit() }
 
-    Column(Modifier.fillMaxSize().background(Color(0xff10121b))) {
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onExit) { Icon(Icons.Default.Close, t.close, tint = Color.White) }
-            Text(if (showFps) "$fps FPS" else game.title, Modifier.weight(1f), color = Color.White,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (peer == null && cable == null && !session.ds) {
-                IconButton(enabled = ready, onClick = { session.command = Command.SAVE }) {
-                    Icon(Icons.Default.Save, t("Sauvegarder", "Save"), tint = Color.White)
+    CompositionLocalProvider(LocalPadScale provides padScale) {
+        Column(Modifier.fillMaxSize().background(Color(0xff10121b))) {
+            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onExit) { Icon(Icons.Default.Close, t.close, tint = Color.White) }
+                Text(if (showFps) "$fps FPS" else game.title, Modifier.weight(1f), color = Color.White,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (speed) Text("×2", color = Color(0xffd0bcff))
+                IconButton(enabled = ready, onClick = { togglePause() }) {
+                    Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                        if (paused) t("Reprendre", "Resume") else "Pause", tint = Color.White)
                 }
-                IconButton(enabled = ready, onClick = { session.command = Command.RESTORE }) {
-                    Icon(Icons.Default.Restore, t("Restaurer", "Load"), tint = Color.White)
-                }
             }
-            IconButton(onClick = {
-                muted = !muted
-                session.volume = if (muted) 0f else volume.takeIf { it > 0 } ?: .7f
-            }) {
-                Icon(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                    t.sound, tint = Color.White)
-            }
-            IconButton(enabled = ready, onClick = { togglePause() }) {
-                Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                    if (paused) t("Reprendre", "Resume") else "Pause", tint = Color.White)
-            }
-        }
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val wide = maxWidth > maxHeight
-            val controlsHeight = minOf(maxHeight * .4f, 260.dp)
-            when {
-                peer != null && wide -> Row(Modifier.fillMaxSize()) {
-                    repeat(2) { player ->
-                        PlayerHalf(session, player, vibrate, t, Modifier.weight(1f))
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val wide = maxWidth > maxHeight
+                val controlsHeight = minOf(maxHeight * (.39f * padScale), 300.dp * padScale)
+                val space = .24f * padScale
+                when {
+                    peer != null && wide -> Row(Modifier.fillMaxSize()) {
+                        repeat(2) { PlayerHalf(session, it, vibrate, t, Modifier.weight(1f)) }
+                    }
+                    peer != null -> Column(Modifier.fillMaxSize()) {
+                        repeat(2) { PlayerHalf(session, it, vibrate, t, Modifier.weight(1f)) }
+                    }
+                    wide -> Row(Modifier.fillMaxSize()) {
+                        Pad(session, 0, Side.LEFT, vibrate, Modifier.fillMaxHeight().weight(space))
+                        Screens(session, Modifier.fillMaxHeight().weight(1f - 2f * space))
+                        Pad(session, 0, Side.RIGHT, vibrate, Modifier.fillMaxHeight().weight(space))
+                    }
+                    else -> Column(Modifier.fillMaxSize()) {
+                        Screens(session, Modifier.weight(1f).fillMaxWidth())
+                        Pad(session, 0, Side.BOTH, vibrate, Modifier.fillMaxWidth().height(controlsHeight))
                     }
                 }
-                peer != null -> Column(Modifier.fillMaxSize()) {
-                    repeat(2) { player ->
-                        PlayerHalf(session, player, vibrate, t, Modifier.weight(1f))
+                if (!ready || paused) {
+                    Box(Modifier.fillMaxSize().background(Color(0xb010121b)), contentAlignment = Alignment.Center) {
+                        if (!ready) CircularProgressIndicator()
+                        else Button(onClick = { togglePause() }) { Text(t("Reprendre", "Resume")) }
                     }
                 }
-                wide -> Row(Modifier.fillMaxSize()) {
-                    Pad(session, 0, Side.LEFT, vibrate, Modifier.fillMaxHeight().weight(.24f))
-                    Screens(session, Modifier.fillMaxHeight().weight(.52f))
-                    Pad(session, 0, Side.RIGHT, vibrate, Modifier.fillMaxHeight().weight(.24f))
-                }
-                else -> Column(Modifier.fillMaxSize()) {
-                    Screens(session, Modifier.weight(1f).fillMaxWidth())
-                    Pad(session, 0, Side.BOTH, vibrate, Modifier.fillMaxWidth().height(controlsHeight))
-                }
             }
-            if (!ready || paused) {
-                Box(Modifier.fillMaxSize().background(Color(0xb010121b)), contentAlignment = Alignment.Center) {
-                    if (!ready) CircularProgressIndicator()
-                    else Button(onClick = { togglePause() }) { Text(t("Reprendre", "Resume")) }
+            Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+                FilledTonalButton(enabled = ready, onClick = { showMenu(true) }) {
+                    Icon(Icons.Default.Menu, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Menu")
                 }
             }
         }
     }
+
+    if (menu) PlayerMenu(t, session, offline, paused, level, muted, speed, padScale,
+        close = { showMenu(false) }, pause = { togglePause() }, quit = onExit,
+        capture = { screenshot.launch("Mochi-" + System.currentTimeMillis() + ".png") },
+        volume = { value, mute ->
+            level = value
+            muted = mute
+            session.volume = if (mute) 0f else value
+        },
+        turbo = { speed = it; session.turbo = it },
+        resize = { padScale = it; prefs.edit().putFloat(sizeKey, it).apply() })
 }
+
+private val LocalPadScale = compositionLocalOf { 1f }
 
 @Composable
 private fun PlayerHalf(session: Playback, player: Int, vibrate: Boolean, t: Labels, modifier: Modifier) {
@@ -160,8 +184,13 @@ private fun Screens(session: Playback, modifier: Modifier) {
 @SuppressLint("ClickableViewAccessibility")
 @Composable
 private fun Display(session: Playback, player: Int, modifier: Modifier) {
-    AndroidView(modifier = modifier, factory = { context ->
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val aspect = session.width.toFloat() / session.height
+        val fit = if (maxWidth > maxHeight * aspect) Modifier.fillMaxHeight().aspectRatio(aspect, true)
+            else Modifier.fillMaxWidth().aspectRatio(aspect)
+        AndroidView(modifier = fit, factory = { context ->
         SurfaceView(context).apply {
+            holder.setFixedSize(session.width, session.height)
             keepScreenOn = true
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) { session.displays.set(player, holder) }
@@ -181,16 +210,18 @@ private fun Display(session: Playback, player: Int, modifier: Modifier) {
                 true
             }
         }
-    })
+        })
+    }
 }
 
 private enum class Side { LEFT, RIGHT, BOTH }
 
 @Composable
 private fun Pad(session: Playback, player: Int, side: Side, vibrate: Boolean, modifier: Modifier) {
+    val scale = LocalPadScale.current
     AndroidView(modifier = modifier, factory = { context ->
         TouchPad(context, session, player, side, vibrate)
-    })
+    }, update = { it.scaleFactor = scale })
 }
 
 private class TouchPad(context: Context, val session: Playback, val player: Int, val side: Side,
@@ -200,36 +231,50 @@ private class TouchPad(context: Context, val session: Playback, val player: Int,
     private val keys = ArrayList<Key>()
     private var held = 0
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+    var scaleFactor = 1f
+        set(value) {
+            if (value == field) return
+            field = value
+            layoutKeys(width, height)
+            invalidate()
+        }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = layoutKeys(w, h)
+
+    private fun layoutKeys(w: Int, h: Int) {
         keys.clear()
+        if (w == 0 || h == 0) return
         val span = if (side == Side.BOTH) w / 2f else w.toFloat()
-        val r = min(span / 7f, h / 10.8f)
+        val spread = min(span / 8.3f, h / 10.1f)
+        val r = spread * scaleFactor
+        val cy = h * .61f
+        val gap = spread * 2.65f
+        val top = h * .15f
         fun add(text: String, mask: Int, x: Float, y: Float, radius: Float = r) {
             keys.add(Key(text, mask, x, y, radius))
         }
-        val cy = h * .49f
         if (side != Side.RIGHT) {
-            val x = span * .5f
-            add("▲", 64, x, cy - 2*r)
-            add("▼", 128, x, cy + 2*r)
-            add("◀", 32, x - 2*r, cy)
-            add("▶", 16, x + 2*r, cy)
-            if (!session.game.linkable) add("L", 512, x, h * .1f)
-            add("SELECT", 4, x, h * .89f)
+            val x = span * .49f
+            add("▲", 64, x, cy - gap)
+            add("▼", 128, x, cy + gap)
+            add("◀", 32, x - gap, cy)
+            add("▶", 16, x + gap, cy)
+            if (!session.game.linkable) add("L", 512, span * .18f, top)
+            add("SELECT", 4, span * .68f, top, r * .88f)
         }
         if (side != Side.LEFT) {
-            val x = w - span * .5f
+            val x = w - span * .49f
             if (session.ds) {
-                add("X", 1024, x, cy - 2*r)
-                add("Y", 2048, x - 2*r, cy)
-                add("B", 2, x, cy + 2*r)
-                add("A", 1, x + 2*r, cy)
+                add("X", 1024, x, cy - gap)
+                add("Y", 2048, x - gap, cy)
+                add("B", 2, x, cy + gap)
+                add("A", 1, x + gap, cy)
             } else {
-                add("B", 2, x - 1.4f*r, cy + .7f*r, 1.35f*r)
-                add("A", 1, x + 1.4f*r, cy - .7f*r, 1.35f*r)
+                add("B", 2, x - 1.65f * spread, cy + .85f * spread, 1.44f * r)
+                add("A", 1, x + 1.65f * spread, cy - .85f * spread, 1.44f * r)
             }
-            if (!session.game.linkable) add("R", 256, x, h * .1f)
-            add("START", 8, x, h * .89f)
+            if (!session.game.linkable) add("R", 256, w - span * .18f, top)
+            add("START", 8, w - span * .68f, top, r * .88f)
         }
     }
 
@@ -244,7 +289,7 @@ private class TouchPad(context: Context, val session: Playback, val player: Int,
             val rx = if (small) k.r * 2.2f else k.r
             canvas.drawRoundRect(k.x-rx, k.y-k.r, k.x+rx, k.y+k.r, k.r, k.r, paint)
             paint.color = if (held and k.mask != 0) 0xff161327.toInt() else android.graphics.Color.WHITE
-            paint.textSize = k.r * if (small) .61f else .88f
+            paint.textSize = k.r * if (small) .64f else .93f
             canvas.drawText(k.label, k.x, k.y - (paint.ascent() + paint.descent()) / 2, paint)
         }
     }
@@ -273,7 +318,7 @@ private class TouchPad(context: Context, val session: Playback, val player: Int,
                 for (k in keys) {
                     val dx = (event.getX(i) - k.x) / if (k.label.length > 1) 2.2f else 1f
                     val dy = event.getY(i) - k.y
-                    val range = if (k.mask in 16..128) 2.1f else 1.35f
+                    val range = if (k.mask in 16..128) 3.8f else 1.18f
                     if (dx * dx + dy * dy <= k.r * k.r * range) mask = mask or k.mask
                 }
             }

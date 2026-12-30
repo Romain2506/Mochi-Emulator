@@ -108,6 +108,12 @@ class CartridgeTest {
                     ds.nativeGetFrames(upper, lower, 256, 192)
                     assertTrue(ds.nativeAudio(audio) in 0..1024)
                 }
+                if (!online) {
+                    val state = requireNotNull(ds.nativeSaveState(0))
+                    assertTrue(state.size > 1024)
+                    assertTrue(ds.nativeLoadState(0, state))
+                    ds.nativeGetFrames(upper, lower, 256, 192)
+                }
             } finally { ds.nativeRelease() }
         }
     }
@@ -196,6 +202,9 @@ class CartridgeTest {
         assertEquals(1, library.list().count { it.title == "Probe" })
         fun tap(name: String) = ui.onNodeWithContentDescription(name).performClick()
         ActivityScenario.launch(MainActivity::class.java).use {
+            ui.onNodeWithContentDescription("Importer un dossier").performClick()
+            ui.onNodeWithText("Choisir").assertExists()
+            ui.onNodeWithText("Fermer").performClick()
             tap("Paramètres")
             ui.onNodeWithText("English").performClick()
             ui.onNodeWithContentDescription("Back").assertExists()
@@ -209,6 +218,19 @@ class CartridgeTest {
             ui.waitUntil(15000) {
                 ui.onAllNodes(hasContentDescription("Pause") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
+            ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("Sauvegarde rapide").assertExists()
+            ui.onNodeWithText("Codes de triche").performScrollTo().performClick()
+            ui.onNode(hasSetTextAction()).performTextInput("invalid")
+            ui.onNodeWithText("Appliquer").assertIsNotEnabled()
+            ui.onNodeWithText("Effacer").performClick()
+            ui.onNodeWithText("Appliquer").performClick()
+            ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("Sauver").performScrollTo().performClick()
+            val state = File(context.noBackupFilesDir, library.list().single { it.title == "Probe" }.id + ".state")
+            ui.waitUntil(5000) { state.length() > 0 }
+            ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("Charger").performScrollTo().performClick()
             tap("Pause")
             ui.onNodeWithText("Reprendre").performClick()
             tap("Fermer")
