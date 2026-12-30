@@ -10,7 +10,7 @@ import android.view.View
 import kotlin.math.min
 
 internal class TouchPad(context: Context, private val session: Playback, private val player: Int,
-    private val side: Side, private val vibrate: Boolean) : View(context) {
+    private val side: Side, var vibrate: Boolean) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; isFakeBoldText = true }
     private var keys = emptyList<PadKey>()
     private var held = 0

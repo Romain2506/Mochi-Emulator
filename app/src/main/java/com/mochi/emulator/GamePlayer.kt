@@ -74,6 +74,11 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     var menu by remember { mutableStateOf(false) }
     var speed by remember { mutableStateOf(false) }
     var level by remember { mutableFloatStateOf(volume) }
+    LaunchedEffect(volume) {
+        level = volume
+        muted = volume == 0f
+        session.volume = volume
+    }
     val prefs = remember { RomLibrary(context.applicationContext).prefs }
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val profile = game.type + (if (landscape) "-wide" else "-tall") + if (peer == null) "" else "-pair"
@@ -191,7 +196,9 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
 
 @Composable
 private fun Shortcut(icon: ImageVector, label: String, ready: Boolean, active: Boolean = false, action: () -> Unit) {
-    IconButton(onClick = action, enabled = ready) {
+    FilledTonalIconButton(onClick = action, enabled = ready,
+        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor =
+            if (active) Color(0xff563e93) else Color(0xff24293c))) {
         Icon(icon, label, tint = if (!ready) Color.Gray else if (active) Color(0xffcbb7ff) else Color.White)
     }
 }
@@ -296,6 +303,7 @@ private fun Pad(session: Playback, player: Int, side: Side, vibrate: Boolean, mo
     AndroidView(modifier = modifier.alpha(if (edit != null) 1f else pad.opacity), factory = { context ->
         TouchPad(context, session, player, side, vibrate)
     }, update = {
+        it.vibrate = vibrate
         it.options = pad
         it.editor = edit
     })

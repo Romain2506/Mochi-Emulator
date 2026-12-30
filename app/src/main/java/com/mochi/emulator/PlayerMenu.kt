@@ -71,7 +71,8 @@ internal fun PlayerMenu(
                             editing -> t("Codes de triche", "Cheat codes")
                             else -> game.title
                         }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(game.type.uppercase(), style = MaterialTheme.typography.labelMedium)
+                        Text(game.type.uppercase() + if (offline) "   •   " + t("Solo", "Solo") else "   •   " + t("Connecté", "Linked"),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                     }
                     IconButton(onClick = { back() }) {
                         Icon(Icons.Default.Close, t.close)

@@ -155,7 +155,13 @@ internal class Playback(
                     else -> MgbaCore.CONSOLE_GBA
                 }
                 check(core.nativeLoadGameFromBytes(game.file.readBytes(), game.file.name, console))
-                read(ram)?.let { check(core.nativeLoadRam(it)) }
+                read(ram)?.let { existing ->
+                    if (game.linkable) {
+                        val original = File(ram.parentFile, ram.name + ".before-mgba")
+                        if (!original.exists()) write(original, existing)
+                    }
+                    check(core.nativeLoadRam(existing))
+                }
                 core.nativeStart()
             }
         }
