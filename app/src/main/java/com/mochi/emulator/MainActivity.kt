@@ -95,6 +95,39 @@ private fun Mochi(library: RomLibrary) {
         }
     }
 
+    var coverId by rememberSaveable { mutableStateOf<String?>(null) }
+    fun importTask(block: () -> String) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) { block() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                t("Lecture impossible. Vérifie le fichier, le dossier ou la place libre.",
+                    "Could not read the file or folder. Check free space and access.")
+            } finally { busy = false; change++ }
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(result)
+        }
+    }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val id = coverId
+        coverId = null
+        if (id != null && uri != null) importTask {
+            setCover(library.context, id, uri)
+            t("Jaquette modifiée", "Cover updated")
+        }
+    }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) importTask {
+            val result = library.importFolder(tree)
+            t("Jeux lus · ${result.accepted}   Refusés · ${result.rejected}   Jaquettes en erreur · ${result.coversFailed}",
+                "Games read · ${result.accepted}   Rejected · ${result.rejected}   Cover errors · ${result.coversFailed}")
+        }
+    }
+
     fun launch(game: Cartridge, peer: Cartridge?) {
         first = null
         pairing = false
@@ -129,6 +162,8 @@ private fun Mochi(library: RomLibrary) {
                     }
                     else -> LibraryPage(t, games, busy, snackbar,
                         onSettings = { settings = true },
+                        onFolder = { folderPicker.launch(null) },
+                        onCover = { coverId = it.id; coverPicker.launch(arrayOf("image/*")) },
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onFavorite = { prefs.edit().putBoolean("star-" + it.id, !it.favorite).apply(); change++ },
                         onPlay = { launch(it, null) },

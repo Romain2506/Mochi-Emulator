@@ -8,7 +8,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
-internal data class Cartridge(val file: File, val title: String, val favorite: Boolean, val played: Long) {
+internal data class Cartridge(val file: File, val title: String, val favorite: Boolean, val played: Long, val cover: File? = null, val revision: Long = 0) {
     val type = file.extension
     val linkable = type == "gb" || type == "gbc"
     val id = file.nameWithoutExtension
@@ -49,7 +49,7 @@ internal object RomFormat {
     }
 }
 
-internal class RomLibrary(private val context: Context) {
+internal class RomLibrary(internal val context: Context) {
     private val dir = File(context.noBackupFilesDir, "cartridges")
     val prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
 
@@ -57,8 +57,10 @@ internal class RomLibrary(private val context: Context) {
         it.isFile && it.extension in RomFormat.limits && it.nameWithoutExtension.matches(Regex("[a-f0-9]{64}"))
     }.map {
         val id = it.nameWithoutExtension
+        val cover = coverFile(context, id).takeIf { file -> file.isFile }
+            ?: File(dir, "$id.banner").takeIf { file -> file.isFile }
         Cartridge(it, prefs.getString("title-$id", null) ?: it.name,
-            prefs.getBoolean("star-$id", false), prefs.getLong("played-$id", 0))
+            prefs.getBoolean("star-$id", false), prefs.getLong("played-$id", 0), cover, cover?.lastModified() ?: 0L)
     }.sortedWith(compareByDescending<Cartridge> { it.played }.thenBy { it.title.lowercase() })
 
     fun import(uri: Uri): String {
@@ -112,7 +114,11 @@ internal class RomLibrary(private val context: Context) {
                 check(temp.renameTo(dest))
                 prefs.edit().putString("title-$id", title).apply()
             }
-            return title
+            if (type == "nds") {
+                val banner = File(dir, "$id.banner")
+                if (!banner.exists()) runCatching { extractBanner(dest, banner) }
+            }
+            return id
         } finally {
             if (temp.exists()) temp.delete()
         }

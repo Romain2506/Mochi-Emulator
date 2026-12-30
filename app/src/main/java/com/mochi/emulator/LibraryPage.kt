@@ -4,6 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,7 +43,15 @@ private fun Action(icon: ImageVector, label: String, click: () -> Unit) {
 @Composable
 internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snackbar: SnackbarHostState,
     onSettings: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
+    onFolder: () -> Unit, onCover: (Cartridge) -> Unit,
     onPlay: (Cartridge) -> Unit, onLink: () -> Unit) {
+    var folderInfo by remember { mutableStateOf(false) }
+    if (folderInfo) AlertDialog(onDismissRequest = { folderInfo = false },
+        title = { Text(t("Importer un dossier", "Import a folder")) },
+        text = { Text(t("Les ROM de ce dossier et des sous-dossiers seront copiées dans Mochi. Une image JPG, PNG ou WebP du même nom sera utilisée comme jaquette. Sélectionne à nouveau le dossier pour ajouter les nouveaux jeux.",
+            "Games in the folder and subfolders will be copied into Mochi. Matching JPG, PNG or WebP images become covers. Select the folder again to add new games.")) },
+        confirmButton = { TextButton(onClick = { folderInfo = false; onFolder() }) { Text(t("Choisir", "Choose")) } },
+        dismissButton = { TextButton(onClick = { folderInfo = false }) { Text(t.close) } })
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var favorites by rememberSaveable { mutableStateOf(false) }
@@ -66,6 +78,7 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     Image(painterResource(R.drawable.mochi_mascot), null, Modifier.size(40.dp))
                     Text("Mochi", Modifier.weight(1f).padding(start = 8.dp),
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    if (!busy) Action(Icons.Default.CreateNewFolder, t("Importer un dossier", "Import a folder")) { folderInfo = true }
                     Action(Icons.Default.Search, t.search) { searching = true }
                     Action(Icons.Default.People, t.multiplayer, onLink)
                     Action(Icons.Default.Settings, t.settings, onSettings)
@@ -97,6 +110,9 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                         Spacer(Modifier.width(10.dp))
                         Text(t.importRoms)
                     }
+                    OutlinedButton(enabled = !busy, onClick = { folderInfo = true }) {
+                        Text(t("Importer un dossier", "Import a folder"))
+                    }
                     Text("GB  ·  GBC  ·  GBA  ·  NDS", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.labelLarge)
                     Text(t("ZIP accepté si la ROM est le premier fichier.", "ZIP supported with a ROM as its first file."),
                         style = MaterialTheme.typography.bodySmall)
@@ -118,10 +134,24 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                                 "nds" -> Color(0xff27558c)
                                 else -> Color(0xff256451)
                             }
-                            Box(Modifier.fillMaxWidth().height(116.dp)
+                            Box(Modifier.fillMaxWidth().height(158.dp)
                                 .background(Brush.linearGradient(listOf(accent, Color(0xff19182c))))) {
-                                Text(game.type.uppercase(), Modifier.padding(12.dp), color = Color.White, fontWeight = FontWeight.Bold)
-                                Icon(Icons.Default.PlayCircle, null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(48.dp))
+                                val cover = game.cover
+                                if (cover != null) {
+                                    val context = LocalContext.current
+                                    val request = remember(cover, game.revision) {
+                                        ImageRequest.Builder(context).data(cover)
+                                            .memoryCacheKey(game.id + "-" + game.revision).build()
+                                    }
+                                    AsyncImage(request, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                } else Icon(Icons.Default.PlayCircle, null, tint = Color.White,
+                                    modifier = Modifier.align(Alignment.Center).size(48.dp))
+                                Text(game.type.uppercase(), Modifier.background(Color(0x99000000)).padding(8.dp),
+                                    color = Color.White, fontWeight = FontWeight.Bold)
+                                IconButton(onClick = { onCover(game) }, enabled = !busy,
+                                    modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x88000000), RoundedCornerShape(14.dp))) {
+                                    Icon(Icons.Default.AddPhotoAlternate, t("Modifier la jaquette", "Change cover"), tint = Color.White)
+                                }
                                 IconButton(onClick = { onFavorite(game) }, modifier = Modifier.align(Alignment.TopEnd)) {
                                     Icon(if (game.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                         t("Favori", "Favorite"), tint = if (game.favorite) Color(0xffffa7be) else Color.White)
