@@ -127,10 +127,13 @@ internal fun PlayerMenu(
                             }
                         }
                         val stamp = session.slot(session.activeSlot).lastModified()
-                        Text(if (stamp == 0L) t("Emplacement vide", "Empty slot")
-                            else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
-                                java.text.DateFormat.SHORT).format(java.util.Date(stamp)),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SlotPreview(session.preview(session.slot(session.activeSlot)), Modifier.size(88.dp, 68.dp))
+                            Text(if (stamp == 0L) t("Emplacement vide", "Empty slot")
+                                else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+                                    java.text.DateFormat.SHORT).format(java.util.Date(stamp)),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton({ submit(Command.Slot(session.activeSlot, false)) }, Modifier.weight(1f)) {
                                 Text(t("Sauver", "Save"))

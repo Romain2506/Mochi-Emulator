@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicIntegerArray
 import java.util.concurrent.atomic.AtomicReferenceArray
 import java.util.concurrent.locks.LockSupport
 
-internal enum class Event { EXPORTED, IMPORTED, CAPTURED, CHEATS, CHEATS_BLOCKED, WFC_BLOCKED, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
+internal enum class Event { PREVIEW_ERROR, EXPORTED, IMPORTED, CAPTURED, CHEATS, CHEATS_BLOCKED, WFC_BLOCKED, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
 internal sealed interface Command {
     data class Screenshot(val uri: Uri? = null) : Command
     data class Export(val uri: Uri?) : Command
@@ -106,6 +106,10 @@ internal class Playback(
     fun slot(number: Int): File {
         require(number in 0..3)
         return if (number == 0) state else File(state.parentFile, state.name + ".$number")
+    }
+    fun preview(target: File): File? {
+        val file = File(target.path + ".png")
+        return file.takeIf { target.isFile && it.isFile && it.lastModified() >= target.lastModified() }
     }
     private val cheatPolicy = SaveCheatPolicy(ram)
     private val wfcRequested = ds && RomLibrary(context).prefs.run { getBoolean("wfc", false) && getBoolean("online-" + game.id, true) }
@@ -251,17 +255,30 @@ internal class Playback(
                 is Command.Slot -> {
                     if (!offline) { signal(Event.SAVE_ERROR); return }
                     val target = slot(next.number)
-                    if (next.restore) restoreState(target) else saveState(target)
+                    if (next.restore) restoreState(target) else saveState(target, first)
                 }
             }
         } catch (_: IOException) { signal(Event.SAVE_ERROR) }
         catch (_: RuntimeException) { signal(Event.SAVE_ERROR) }
     }
 
-    private fun saveState(target: File, silent: Boolean = false) {
+    private fun saveState(target: File, upper: Bitmap, silent: Boolean = false) {
         val bytes = gb?.nativeSaveState(0) ?: gba?.nativeSaveState(0) ?: nds?.nativeSaveState(0)
         if (bytes == null || bytes.isEmpty()) signal(Event.SAVE_ERROR)
-        else { write(target, bytes); if (!silent) signal(Event.SAVED) }
+        else {
+            write(target, bytes)
+            // The first framebuffer is the upper DS screen. Keep the two screens separate.
+            try {
+                val png = java.io.ByteArrayOutputStream()
+                if (upper.compress(Bitmap.CompressFormat.PNG, 100, png)) {
+                    write(File(target.path + ".png"), png.toByteArray())
+                }
+            } catch (_: IOException) {
+                signal(Event.PREVIEW_ERROR)
+                return
+            }
+            if (!silent) signal(Event.SAVED)
+        }
     }
 
     private fun restoreState(target: File) {
@@ -318,7 +335,7 @@ internal class Playback(
         fun checkpoint() {
             if (!offline || !autosave || imported || !dirty || !interacted) return
             try {
-                saveState(autoFile, silent = true)
+                saveState(autoFile, first, silent = true)
             } catch (_: IOException) { signal(Event.SAVE_ERROR) }
             dirty = false
             played = 0

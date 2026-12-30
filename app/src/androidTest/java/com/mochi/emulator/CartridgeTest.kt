@@ -270,7 +270,12 @@ class CartridgeTest {
             ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("Sauver").performScrollTo().performClick()
             val state = File(context.noBackupFilesDir, library.list().single { it.title == "Probe" }.id + ".mgba.state")
-            ui.waitUntil(5000) { state.length() > 0 }
+            val preview = File(state.path + ".png")
+            ui.waitUntil(5000) { state.length() > 0 && preview.length() > 0 }
+            val image = requireNotNull(android.graphics.BitmapFactory.decodeFile(preview.path))
+            assertEquals(160, image.width)
+            assertEquals(144, image.height)
+            image.recycle()
             ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("Gérer les sauvegardes").performScrollTo().performClick()
             ui.onNodeWithText("Sauvegarde auto").assertIsOn()

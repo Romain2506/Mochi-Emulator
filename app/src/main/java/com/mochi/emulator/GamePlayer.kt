@@ -1,6 +1,9 @@
 package com.mochi.emulator
 
 import androidx.compose.ui.platform.LocalConfiguration
+import android.annotation.SuppressLint
+import android.view.MotionEvent
+import kotlin.math.min
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.Toast
@@ -39,6 +42,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     val session = remember {
         Playback(context.applicationContext, game, peer, cable) { event ->
             val message = when (event) {
+                Event.PREVIEW_ERROR -> t("Sauvegarde créée sans aperçu", "Saved without preview")
                 Event.IMPORTED -> { onExit(); t("Sauvegarde importée. Relance le jeu.", "Save imported. Restart the game.") }
                 Event.EXPORTED -> t("Sauvegarde exportée", "Save exported")
                 Event.CAPTURED -> t("Capture enregistrée", "Screenshot saved")

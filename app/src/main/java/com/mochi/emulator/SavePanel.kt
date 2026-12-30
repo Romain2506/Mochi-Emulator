@@ -1,6 +1,11 @@
 package com.mochi.emulator
 
 import android.net.Uri
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -32,7 +37,7 @@ internal fun SavePanel(t: Labels, session: Playback, submit: (Command) -> Unit) 
     Text(t("Après la première commande, toutes les 2 min, en arrière-plan et en quittant.",
         "After the first input, every 2 min, on background and on exit."), style = MaterialTheme.typography.bodySmall)
     val autoTime = session.autoFile.lastModified()
-    if (autoTime > 0) FilledTonalButtonRow(t("Automatique", "Automatic"),
+    if (autoTime > 0) SlotCard(session.preview(session.autoFile), t("Automatique", "Automatic"),
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(java.util.Date(autoTime))) {
         IconButton(onClick = { submit(Command.ResumeAuto) }) {
             Icon(Icons.Default.Restore, t("Reprendre la sauvegarde auto", "Load autosave"))
@@ -41,7 +46,7 @@ internal fun SavePanel(t: Labels, session: Playback, submit: (Command) -> Unit) 
     for (number in 0..3) {
         val time = session.slot(number).lastModified()
         val name = if (number == 0) t("Rapide", "Quick") else t("Partie $number", "Slot $number")
-        FilledTonalButtonRow(name, if (time == 0L) t("Vide", "Empty")
+        SlotCard(session.preview(session.slot(number)), name, if (time == 0L) t("Vide", "Empty")
             else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(java.util.Date(time))) {
             IconButton(onClick = { if (time > 0) replace = number else submit(Command.Slot(number, false)) }) {
                 Icon(Icons.Default.Save, t("Sauver", "Save") + " · $name")
@@ -75,9 +80,22 @@ internal fun SavePanel(t: Labels, session: Playback, submit: (Command) -> Unit) 
 }
 
 @Composable
-private fun FilledTonalButtonRow(name: String, date: String, buttons: @Composable RowScope.() -> Unit) {
+internal fun SlotPreview(file: File?, modifier: Modifier) {
+    val context = LocalContext.current
+    if (file != null) {
+        val request = remember(file, file.lastModified()) {
+            ImageRequest.Builder(context).data(file).memoryCacheKey(file.name + "-" + file.lastModified()).build()
+        }
+        AsyncImage(request, null, modifier.clip(RoundedCornerShape(8.dp)))
+    } else Icon(Icons.Default.Image, null, modifier.padding(12.dp))
+}
+
+@Composable
+private fun SlotCard(file: File?, name: String, date: String, buttons: @Composable RowScope.() -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SlotPreview(file, Modifier.size(56.dp, 50.dp))
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleSmall)
                 Text(date, style = MaterialTheme.typography.bodySmall)
