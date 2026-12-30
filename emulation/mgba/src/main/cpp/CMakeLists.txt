@@ -250,13 +250,21 @@ endif()
 
 # Create static library
 file(GLOB GBA_BACKENDS
-    mgba/src/gb/renderers/*.c mgba/src/gb/sio/*.c
     mgba/src/gba/cart/*.c mgba/src/gba/cheats/*.c mgba/src/gba/sio/*.c
     mgba/src/gba/renderers/*.c mgba/src/gba/extra/*.c mgba/src/third-party/blip_buf/*.c)
 list(FILTER GBA_BACKENDS EXCLUDE REGEX "/gl[.]c$")
 # Full-core video logging proxy depends on the excluded video logger.
 list(FILTER GBA_BACKENDS EXCLUDE REGEX "/gba/extra/proxy[.]c$")
-add_library(mgba_static STATIC ${MGBA_ALL_SOURCES} ${GBA_BACKENDS})
+# Opt-in host migration probe. The Android production target must remain
+# unchanged until the GB/GBC player, saves and cable have passed validation.
+option(MOCHI_BUILD_GB_MIGRATION_TESTS "Build the experimental GB/GBC host probe" OFF)
+if(MOCHI_BUILD_GB_MIGRATION_TESTS)
+    if(ANDROID)
+        message(FATAL_ERROR "The GB migration probe is host-only")
+    endif()
+endif()
+file(GLOB GB_BACKENDS mgba/src/gb/renderers/*.c mgba/src/gb/sio/*.c)
+add_library(mgba_static STATIC ${MGBA_ALL_SOURCES} ${GBA_BACKENDS} ${GB_BACKENDS})
 
 # Target properties
 set_target_properties(mgba_static PROPERTIES
@@ -328,3 +336,15 @@ target_include_directories(mgba_jni PRIVATE
     ${ANDROID_NDK}/sysroot/usr/include
     ${ANDROID_NDK}/sysroot/usr/include/jni
 )
+
+# The host probe uses the exact pinned native library configuration above.
+# It is never packaged in an APK and does not change the live player.
+if(MOCHI_BUILD_GB_MIGRATION_TESTS)
+    enable_testing()
+    add_executable(mochi_gb_probe migration/GbCandidate.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../tools/native-tests/mgba-gb-probe.cpp)
+    target_include_directories(mochi_gb_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/migration)
+    target_link_libraries(mochi_gb_probe PRIVATE mgba_static m)
+    add_test(NAME mochi_gb_migration COMMAND mochi_gb_probe)
+    set_tests_properties(mochi_gb_migration PROPERTIES TIMEOUT 30)
+endif()
