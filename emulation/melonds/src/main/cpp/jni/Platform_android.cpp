@@ -75,6 +75,8 @@ bool GetConfigArray(ConfigEntry entry, void* data) {
 
 FILE* OpenFile(std::string path, std::string mode, bool mustexist) {
     (void)mustexist;
+    // melonDS saves via OpenLocalFile but restores via OpenFile.
+    if (path == "mochi.state") return OpenLocalFile(path, mode);
     LOGW("Platform::OpenFile called: %s, mode: %s", path.c_str(), mode.c_str());
     return fopen(path.c_str(), mode.c_str());
 }

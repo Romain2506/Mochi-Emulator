@@ -154,7 +154,7 @@ class CartridgeTest {
             rom.position(0xc0)
             for (op in longArrayOf(
                 0xe3a00301, 0xe2800c01, // r0 = 0x04000100
-                0xe3a01000, 0xe1c018b4, // RCNT = 0
+                0xe3a01000, 0xe1c013b4, // RCNT = 0
                 0xe3a01a02, 0xe1c012b8, // SIOCNT = 0x2000
                 0xe3a01037, 0xe1c012ba, // SIOMLT_SEND = 0x37
                 0xe3a01a02, 0xe3811080, 0xe1c012b8, 0xeafffffe
