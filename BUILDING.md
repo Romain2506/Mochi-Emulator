@@ -67,7 +67,7 @@ Pour les mises à jour de test, prendre **Mochi-debug.apk** dans **mochi-debug-u
 
 1. Appuyer sur **Importer des ROM** et sélectionner un ou plusieurs documents de confiance que tu as le droit d’utiliser. Formats acceptés GB et GBC (8 Mio), GBA (32 Mio), NDS (512 Mio, expérimental). Une archive ZIP doit contenir le jeu en premier fichier. Les en-têtes sont vérifiés. Certains homebrews sans somme de contrôle valide sont refusés. Laisser au moins 64 Mio libres après la copie.
 2. Appuyer sur une carte pour jouer. La loupe filtre les titres et les extensions. Le cœur marque les favoris. La roue dentée permet de choisir français ou anglais, volume, vibrations, compteur FPS et thème. La langue des jeux dépend de leur contenu.
-3. En jeu, maintenir les touches à l’écran et les combiner avec plusieurs doigts. Les touches de la barre supérieure permettent de fermer, couper le son ou suspendre la partie. Les sauvegardes rapides sont disponibles en solo sur GB, GBC et GBA. Utiliser aussi les sauvegardes du jeu. La mémoire de la cartouche est recopiée périodiquement et à la fermeture normale.
+3. En jeu, maintenir les touches à l’écran et les combiner avec plusieurs doigts. Les touches de la barre supérieure permettent de fermer, couper le son ou suspendre la partie. Les sauvegardes rapides sont disponibles en solo hors ligne sur GB, GBC, GBA et DS. Utiliser aussi les sauvegardes du jeu. La mémoire de la cartouche est recopiée périodiquement et à la fermeture normale.
 4. Pour deux joueurs sur le même appareil, toucher l’icône des deux personnes, choisir deux cartouches GB ou GBC compatibles puis sélectionner le mode câble dans les jeux. Il est possible de sélectionner le même jeu deux fois. La deuxième copie a alors une sauvegarde séparée. Seule la première console émet le son. Ce mode fonctionne sans réseau.
 
 La CI exécute les tests unitaires des en-têtes et construit aussi avec :app:assembleDebugAndroidTest. Sur son appareil virtuel jetable, elle lance le script .github/check-startup.sh et garde les captures, le journal des crashs et instrumentation.txt dans mochi-startup. Les programmes de diagnostic sont générés en mémoire par CartridgeTest. Ils ne sont pas inclus dans le jeu de fichiers de l’application. Les résultats ne garantissent pas la compatibilité avec tous les jeux, notamment DS, ni la qualité sonore sur un téléphone donné.
@@ -97,3 +97,17 @@ La signature de test exige la compilation, les tests Android et la vérification
 Les deux environnements détiennent chacun MOCHI_STORE_BASE64 et MOCHI_STORE_PASSWORD sous forme de secrets. Ne jamais les imprimer ni les placer dans le dépôt. La sauvegarde Windows figure dans le dossier .android/mochi du profil utilisateur, en dehors du dépôt. Les fichiers .p12 et .dpapi vont par paire. La protection DPAPI dépend du compte Windows actuel. Avant une réinstallation de Windows, prévoir une sauvegarde indépendante dans un coffre sécurisé. GitHub ne permet pas de relire la valeur des secrets. Ne pas régénérer les clés pour installer une mise à jour.
 
 Un ancien APK signé avec une clé temporaire différente ne peut pas être remplacé directement par un APK du même canal. En cas de refus Android, conserver l’installation existante tant que les données utiles ne sont pas sauvegardées.
+
+## Bibliothèque et menu de jeu
+
+Le bouton dossier ouvre le sélecteur Android. Mochi parcourt au maximum 10 000 entrées avec les sous-dossiers. Les ROM sont copiées dans la mémoire privée et identifiées par leur contenu. Une nouvelle sélection retrouve les jeux ajoutés. Les images JPG, PNG ou WebP portant le même nom que la ROM servent de jaquettes. Le bouton photo de chaque carte permet de choisir une image manuellement. Sans jaquette, une ROM DS peut afficher son icône intégrée.
+
+Le bouton Menu en bas ou Retour sur le téléphone ouvre les commandes de jeu. Le menu suspend le jeu local. En mode connecté, ouvrir le menu laisse la partie tourner. Le volume et le mode muet se règlent pour la session. Le zoom des commandes, de 80 à 120 %, est conservé par console. Le bouton Capture enregistre un PNG des écrans du jeu avec le sélecteur de fichiers Android.
+
+Hors ligne en solo, la sauvegarde rapide utilise un emplacement par jeu. La vitesse ×2 dépend de la capacité du téléphone et accélère le son. Les codes sont limités à 32 lignes par session et aux formats simples suivants. Effacer puis appliquer désactive les écritures futures. Les effets déjà inscrits par le jeu peuvent rester dans sa sauvegarde.
+
+- GB / GBC — GameShark de type 01.
+- GBA — CodeBreaker, écritures directes 32 ou 82 en mémoire de travail externe.
+- DS — Action Replay, écritures directes 02, 12 et 22 dans les 4 Mio de RAM principale.
+
+Le mode DS utilise un interpréteur optimisé et le moteur 3D logiciel sur un fil séparé. Pour comparer les performances, activer les FPS et utiliser la même scène, le même appareil, la même orientation et la vitesse normale.
