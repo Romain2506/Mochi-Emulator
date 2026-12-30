@@ -231,7 +231,7 @@ class CartridgeTest {
             ui.onNodeWithText("Retour au jeu").performScrollTo().performClick()
             ui.onNodeWithContentDescription("Capture").assertExists()
             ui.onNodeWithContentDescription("Sauver").assertExists()
-            val options = PadOptions.read(library.prefs, "gb")
+            val options = PadOptions.read(library.prefs, if (context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) "gb-wide" else "gb-tall")
             assertTrue(options.capture && options.fast && options.save)
             tap("Vitesse ×2")
             ui.onNodeWithText("×2").assertExists()

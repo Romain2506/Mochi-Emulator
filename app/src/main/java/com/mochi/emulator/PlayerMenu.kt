@@ -23,7 +23,7 @@ internal fun PlayerMenu(
     t: Labels, session: Playback, offline: Boolean, paused: Boolean, level: Float,
     muted: Boolean, fast: Boolean, pad: PadOptions, close: () -> Unit, pause: () -> Unit,
     quit: () -> Unit, capture: () -> Unit, volume: (Float, Boolean) -> Unit,
-    turbo: (Boolean) -> Unit, customize: (PadOptions) -> Unit,
+    turbo: (Boolean) -> Unit, customize: (PadOptions) -> Unit, arrange: () -> Unit, dismiss: () -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf(false) }
@@ -38,7 +38,8 @@ internal fun PlayerMenu(
     val lines = remember(text) { cheatLines(session.game.type, text) }
     fun submit(cmd: Command) { session.submit(cmd); close() }
 
-    Dialog(onDismissRequest = { back() }) {
+    Dialog(onDismissRequest = { if (editing || controls) back() else dismiss() },
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false)) {
         Surface(shape = MaterialTheme.shapes.extraLarge) {
             val scroll = rememberScrollState()
             LaunchedEffect(controls, editing) { scroll.scrollTo(0) }
@@ -65,7 +66,7 @@ internal fun PlayerMenu(
                     }
                 }
                 if (controls) {
-                    ControlEditor(t, pad, offline, customize) { controls = false }
+                    ControlEditor(t, pad, offline, session.game.type, customize, arrange) { controls = false }
                 } else if (editing) {
                     val format = when (session.game.type) {
                         "nds" -> "Action Replay DS · 02 / 12 / 22\n02XXXXXX XXXXXXXX"
@@ -150,33 +151,75 @@ private fun Option(label: String, current: Boolean, update: (Boolean) -> Unit) {
 internal data class PadOptions(
     val size: Float = 1f, val opacity: Float = 1f, val swap: Boolean = false, val peach: Boolean = false,
     val fast: Boolean = false, val capture: Boolean = false, val save: Boolean = false, val pause: Boolean = false,
+    val combo: String = "", val feedback: Int = 1, val layout: Map<String, Placement> = emptyMap(),
 ) {
     fun store(prefs: android.content.SharedPreferences, type: String) {
         prefs.edit().putFloat("padSize-$type", size).putFloat("padOpacity-$type", opacity)
             .putBoolean("swap-$type", swap).putBoolean("peach-$type", peach)
             .putBoolean("fast-$type", fast).putBoolean("capture-$type", capture)
-            .putBoolean("save-$type", save).putBoolean("pause-$type", pause).apply()
+            .putBoolean("save-$type", save).putBoolean("pause-$type", pause)
+            .putString("combo-$type", combo).putInt("feedback-$type", feedback)
+            .putString("layout-$type", encodeLayout(layout)).apply()
     }
 
     companion object {
-        fun read(prefs: android.content.SharedPreferences, type: String) = PadOptions(
+        fun read(prefs: android.content.SharedPreferences, profile: String): PadOptions {
+            val type = if (prefs.contains("padSize-$profile")) profile else profile.substringBefore('-')
+            return PadOptions(
+            layout = decodeLayout(prefs.getString("layout-$type", "").orEmpty()),
+            combo = prefs.getString("combo-$type", "").orEmpty(),
+            feedback = prefs.getInt("feedback-$type", 1),
             size = prefs.getFloat("padSize-$type", 1f).coerceIn(.8f, 1.2f),
             opacity = prefs.getFloat("padOpacity-$type", 1f).coerceIn(.3f, 1f),
             swap = prefs.getBoolean("swap-$type", false), peach = prefs.getBoolean("peach-$type", false),
             fast = prefs.getBoolean("fast-$type", false), capture = prefs.getBoolean("capture-$type", false),
             save = prefs.getBoolean("save-$type", false), pause = prefs.getBoolean("pause-$type", false),
-        )
+            )
+        }
     }
 }
 
 @Composable
-private fun ControlEditor(t: Labels, pad: PadOptions, offline: Boolean, change: (PadOptions) -> Unit, done: () -> Unit) {
+private fun ControlEditor(t: Labels, pad: PadOptions, offline: Boolean, type: String, change: (PadOptions) -> Unit,
+    arrange: () -> Unit, done: () -> Unit) {
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    Text(if (wide) t("Profil paysage", "Landscape profile") else t("Profil portrait", "Portrait profile"),
+        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+    Button(onClick = arrange, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.OpenWith, null)
+        Spacer(Modifier.width(8.dp))
+        Text(t("Placer les touches", "Arrange controls"))
+    }
     Text(t("Taille des commandes", "Control size") + " · " + (pad.size * 100).roundToInt() + " %")
     Slider(pad.size, { change(pad.copy(size = it)) }, valueRange = .8f..1.2f, steps = 7)
     Text(t("Opacité", "Opacity") + " · " + (pad.opacity * 100).roundToInt() + " %")
     Slider(pad.opacity, { change(pad.copy(opacity = it)) }, valueRange = .3f..1f, steps = 6)
-    Option(t("Inverser A et B", "Swap A and B"), pad.swap) { change(pad.copy(swap = it)) }
+    Option(t("Inverser A et B", "Swap A and B"), pad.swap) { change(pad.copy(swap = it, layout = buildMap {
+        putAll(pad.layout - "A" - "B")
+        pad.layout["A"]?.let { put("B", it) }
+        pad.layout["B"]?.let { put("A", it) }
+    })) }
     Option(t("Boutons A/B corail", "Coral A/B buttons"), pad.peach) { change(pad.copy(peach = it)) }
+    HorizontalDivider()
+    Text(t("Vibrations", "Haptics"), style = MaterialTheme.typography.titleMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(t("Non", "Off"), t("Légères", "Light"), t("Normales", "Normal")).forEachIndexed { index, name ->
+            FilterChip(selected = pad.feedback == index, onClick = { change(pad.copy(feedback = index)) },
+                label = { Text(name) })
+        }
+    }
+    Text(t("Touche combinée", "Combo button"), style = MaterialTheme.typography.titleMedium)
+    Column {
+        combos(type).chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { code ->
+                    FilterChip(selected = pad.combo == code,
+                        onClick = { change(pad.copy(combo = if (pad.combo == code) "" else code)) },
+                        label = { Text(if (code == "S+S") "Start + Select" else code) })
+                }
+            }
+        }
+    }
     HorizontalDivider()
     Text(t("Raccourcis en bas de l’écran", "Bottom shortcuts"), style = MaterialTheme.typography.titleMedium)
     if (offline) Option(t("Vitesse ×2", "Double speed"), pad.fast) { change(pad.copy(fast = it)) }

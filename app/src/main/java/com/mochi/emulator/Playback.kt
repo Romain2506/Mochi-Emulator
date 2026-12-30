@@ -51,6 +51,12 @@ internal class Playback(
     val height = if (ds) 192 else if (game.linkable) 144 else 160
     val displays = AtomicReferenceArray<SurfaceHolder?>(2)
     val pads = AtomicIntegerArray(2)
+    private val padParts = IntArray(6)
+    fun setPad(player: Int, side: Side, mask: Int) {
+        val base = player * 3
+        padParts[base + side.ordinal] = mask
+        pads.set(player, padParts[base] or padParts[base + 1] or padParts[base + 2])
+    }
     @Volatile var stylus = -1
     @Volatile var paused = false
     @Volatile var background = false
@@ -328,6 +334,6 @@ internal class Playback(
         }
     }
 
-    fun clearInput() { pads.set(0, 0); pads.set(1, 0); stylus = -1 }
+    fun clearInput() { padParts.fill(0); pads.set(0, 0); pads.set(1, 0); stylus = -1 }
     fun close() { closed = true; cable?.close(); clearInput() }
 }
