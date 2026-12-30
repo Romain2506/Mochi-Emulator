@@ -1,28 +1,42 @@
 Mochi Emulator - Third Party Notices
 =====================================
 
-This project incorporates the following third-party components:
+This development project incorporates the following third-party components. The
+inventory is not yet a complete binary distribution audit. Exact native source
+revisions, license texts and outstanding compatibility requirements are recorded in
+[docs/LICENSING.md](docs/LICENSING.md). Preserve original upstream notices; no
+project-wide license is granted by this document.
 
 ## Gambatte (Game Boy / Game Boy Color Emulator)
-- **Source**: https://github.com/libretro/gambatte
-- **License**: GPL-2.0-or-later
+- **Source**: https://github.com/libretro/gambatte-libretro/tree/5ab5012179b54dd2f8c142f324d3e714c98cecac
+- **License**: GPL-2.0 text; core source headers specify version 2 without an explicit later-version option. See [license review](docs/LICENSING.md).
 - **Copyright**: (c) 2006-2020, Gambatte developers
 - **Authors**: Sinamas, contributors
 - **Used for**: Game Boy and Game Boy Color emulation core
 
 ## mGBA (Game Boy Advance Emulator)
-- **Source**: https://github.com/mgba-emu/mgba
+- **Source**: https://github.com/mgba-emu/mgba/tree/1c61b54208ca6266129d0f2394c04bd8c44f98c5
 - **License**: MPL-2.0
 - **Copyright**: (c) 2013-2024, mGBA developers
 - **Authors**: endrift, contributors
 - **Used for**: Game Boy Advance (and GB/GBC) emulation core
 
 ## melonDS (Nintendo DS Emulator)
-- **Source**: https://github.com/melonDS-emu/melonDS
+- **Source**: https://github.com/melonDS-emu/melonDS/tree/430de6b2702bb93faa8c2004aff3fbd084db4a1e
 - **License**: GPL-3.0-or-later
 - **Copyright**: (c) 2017-2024, melonDS developers
 - **Authors**: StapleButter, contributors
 - **Used for**: Nintendo DS emulation core
+
+## libslirp
+- **Source**: https://github.com/qemu/libslirp/tree/822342ad49160b59d73de802f2b93cb9d6ed0acc
+- **License and notices**: [upstream LICENSE](docs/licenses/libslirp.txt), [upstream COPYRIGHT](docs/licenses/libslirp-COPYRIGHT.txt)
+- **Used for**: Nintendo DS virtual network integration
+
+## melonDS Android library
+- **Source**: https://github.com/rafaelvcaetano/melonDS-android-lib/tree/240e514e9978a1bd3c9c50e00230075f5bf85072
+- **License**: [upstream GPL v3 text](docs/licenses/shim.txt); review individual file headers
+- **Used for**: Android network compatibility integration
 
 ## Android Jetpack Libraries
 - **Source**: https://developer.android.com/jetpack
@@ -113,14 +127,14 @@ This project incorporates the following third-party components:
 #### Apache License 2.0
 [Full text available at: https://www.apache.org/licenses/LICENSE-2.0]
 
-#### GNU General Public License v2.0 or later
-[Full text available at: https://www.gnu.org/licenses/gpl-2.0.html]
+#### GNU General Public License v2.0
+[Exact upstream license text](docs/licenses/gambatte.txt)
 
 #### GNU General Public License v3.0 or later
-[Full text available at: https://www.gnu.org/licenses/gpl-3.0.html]
+[Exact upstream license text](docs/licenses/melonds.txt)
 
 #### Mozilla Public License 2.0
-[Full text available at: https://www.mozilla.org/en-US/MPL/2.0/]
+[Exact upstream license text](docs/licenses/mgba.txt)
 
 #### zlib License
 [Full text available at: https://zlib.net/zlib_license.html]
@@ -132,7 +146,7 @@ This project incorporates the following third-party components:
 
 ### Attribution Requirements
 
-When distributing Mochi Emulator, you must:
+Before any official distribution of Mochi Emulator, resolve the [license compatibility review](docs/LICENSING.md) and meet the applicable license requirements, including:
 1. Include this THIRD_PARTY_NOTICES file
 2. Provide access to the source code of GPL/MPL licensed components
 3. Preserve all copyright notices
@@ -146,4 +160,4 @@ The following components have been modified for Android integration:
 - mGBA: Added JNI wrapper, disabled JIT/debugger/SDL/Qt/GL platforms, Android asset loading
 - melonDS: Added JNI wrapper, disabled JIT/OpenGL/SDL/Qt platforms, ARM64 optimizations
 
-All modifications are licensed under the same license as the original component.
+Preserve any existing copyright and license statements in upstream files and identify local modifications. The terms applicable to each modified file must be verified before an official release.
