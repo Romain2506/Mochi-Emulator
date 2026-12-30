@@ -229,8 +229,6 @@ private fun Display(session: Playback, player: Int, modifier: Modifier) {
     }
 }
 
-private enum class Side { LEFT, RIGHT, BOTH }
-
 @Composable
 private fun Pad(session: Playback, player: Int, side: Side, vibrate: Boolean, modifier: Modifier) {
     val pad = LocalPad.current
