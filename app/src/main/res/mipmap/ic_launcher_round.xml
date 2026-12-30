@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/ic_launcher_background" />
-    <item android:drawable="@drawable/ic_launcher_foreground" />
+    <item>
+        <shape android:shape="oval">
+            <size android:width="48dp" android:height="48dp" />
+            <gradient android:angle="270" android:startColor="#A99BFF" android:endColor="#7150DC" />
+        </shape>
+    </item>
+    <item android:width="39dp" android:height="39dp" android:gravity="center">
+        <bitmap android:src="@drawable/mochi_mascot" android:gravity="fill" android:filter="true" />
+    </item>
 </layer-list>

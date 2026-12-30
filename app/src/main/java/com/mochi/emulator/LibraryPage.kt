@@ -1,7 +1,9 @@
 package com.mochi.emulator
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -61,8 +63,7 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                         trailingIcon = { Action(Icons.Default.Close, t.close) { closeSearch() } })
                     LaunchedEffect(Unit) { focus.requestFocus() }
                 } else {
-                    Icon(Icons.Default.SportsEsports, null, tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp))
+                    Image(painterResource(R.drawable.mochi_mascot), null, Modifier.size(40.dp))
                     Text("Mochi", Modifier.weight(1f).padding(start = 8.dp),
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Action(Icons.Default.Search, t.search) { searching = true }
@@ -84,8 +85,7 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(100.dp).clip(RoundedCornerShape(32.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.VideogameAsset, null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(56.dp))
+                        Image(painterResource(R.drawable.mochi_mascot), null, Modifier.size(86.dp))
                     }
                     Spacer(Modifier.height(20.dp))
                     Text(t("Ta bibliothèque", "Your library"), style = MaterialTheme.typography.headlineSmall,
