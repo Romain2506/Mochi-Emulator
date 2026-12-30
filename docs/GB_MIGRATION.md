@@ -1,6 +1,8 @@
 # GB/GBC core migration: Gambatte to mGBA
 
-Status: experimental host prototype. Do not merge this branch into the release line or use it to distribute an APK. Gambatte remains the active GB/GBC implementation; this is a deliberately non-invasive first migration stage. The current GBA and DS implementations, Android package IDs, signing configuration, build workflows, and user save files are unchanged.
+Historical notes from the host prototype follow. Android now uses mGBA for solo GB/GBC and keeps Gambatte for link play. See BUILDING.md for the current behavior. The optional host executable remains separate from the APK.
+
+Original status of the experimental host prototype. Do not merge this branch into the release line or use it to distribute an APK. Gambatte remains the active GB/GBC implementation; this is a deliberately non-invasive first migration stage. The current GBA and DS implementations, Android package IDs, signing configuration, build workflows, and user save files are unchanged.
 
 ## Why migrate?
 

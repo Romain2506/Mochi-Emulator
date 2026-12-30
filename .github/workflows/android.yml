@@ -1,9 +1,9 @@
 name: Android CI
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
-    branches: [main, develop]
+    branches: [main]
   workflow_dispatch:
     inputs:
       build_type:
@@ -129,7 +129,7 @@ jobs:
     # Keep test updates available after successful Android tests even if an audit blocks release.
     if: >-
       ${{ !cancelled() && github.event_name != 'pull_request' &&
-          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/build/android-local-ci') &&
+          github.ref == 'refs/heads/main' &&
           needs.verify.outputs.android_ok == 'true' }}
     strategy:
       matrix:

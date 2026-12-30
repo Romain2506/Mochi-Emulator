@@ -23,8 +23,8 @@ Mochi brings classic handheld games into a single Android application, with a mo
 
 | System | Emulation core | Status |
 | --- | --- | --- |
-| Game Boy (GB) | Gambatte | Development |
-| Game Boy Color (GBC) | Gambatte | Development |
+| Game Boy (GB) | mGBA (solo), Gambatte (link) | Development |
+| Game Boy Color (GBC) | mGBA (solo), Gambatte (link) | Development |
 | Game Boy Advance (GBA) | mGBA | Development |
 | Nintendo DS (NDS) | melonDS | Experimental |
 
