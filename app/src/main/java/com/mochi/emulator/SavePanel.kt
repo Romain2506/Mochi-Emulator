@@ -24,6 +24,20 @@ internal fun SavePanel(t: Labels, session: Playback, submit: (Command) -> Unit) 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
         if (it != null) submit(Command.Export(it))
     }
+    var auto by remember { mutableStateOf(session.autosave) }
+    Option(t("Sauvegarde auto", "Autosave"), auto) {
+        auto = it
+        session.enableAutosave(it)
+    }
+    Text(t("Après la première commande, toutes les 2 min, en arrière-plan et en quittant.",
+        "After the first input, every 2 min, on background and on exit."), style = MaterialTheme.typography.bodySmall)
+    val autoTime = session.autoFile.lastModified()
+    if (autoTime > 0) FilledTonalButtonRow(t("Automatique", "Automatic"),
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(java.util.Date(autoTime))) {
+        IconButton(onClick = { submit(Command.ResumeAuto) }) {
+            Icon(Icons.Default.Restore, t("Reprendre la sauvegarde auto", "Load autosave"))
+        }
+    }
     for (number in 0..3) {
         val time = session.slot(number).lastModified()
         val name = if (number == 0) t("Rapide", "Quick") else t("Partie $number", "Slot $number")

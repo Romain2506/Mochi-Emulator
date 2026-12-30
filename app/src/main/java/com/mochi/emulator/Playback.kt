@@ -32,6 +32,7 @@ internal sealed interface Command {
     data class Screenshot(val uri: Uri? = null) : Command
     data class Export(val uri: Uri?) : Command
     data class Import(val uri: Uri) : Command
+    data object ResumeAuto : Command
     data class Slot(val number: Int, val restore: Boolean) : Command
     data class SetCheats(val codes: List<String>) : Command
 }
@@ -95,6 +96,13 @@ internal class Playback(
         prefs.edit().putInt("slot-" + game.id, number).apply()
     }
     private var imported = false
+    val autoFile = File(state.parentFile, state.name + ".auto")
+    @Volatile var autosave = prefs.getBoolean("autosave-" + game.id, true)
+        private set
+    fun enableAutosave(enabled: Boolean) {
+        autosave = enabled
+        prefs.edit().putBoolean("autosave-" + game.id, enabled).apply()
+    }
     fun slot(number: Int): File {
         require(number in 0..3)
         return if (number == 0) state else File(state.parentFile, state.name + ".$number")
@@ -233,6 +241,7 @@ internal class Playback(
                     cheatText = validated.joinToString("\n")
                     signal(Event.CHEATS)
                 }
+                Command.ResumeAuto -> if (offline) restoreState(autoFile) else signal(Event.SAVE_ERROR)
                 is Command.Slot -> {
                     if (!offline) { signal(Event.SAVE_ERROR); return }
                     val target = slot(next.number)
@@ -243,10 +252,10 @@ internal class Playback(
         catch (_: RuntimeException) { signal(Event.SAVE_ERROR) }
     }
 
-    private fun saveState(target: File) {
+    private fun saveState(target: File, silent: Boolean = false) {
         val bytes = gb?.nativeSaveState(0) ?: gba?.nativeSaveState(0) ?: nds?.nativeSaveState(0)
         if (bytes == null || bytes.isEmpty()) signal(Event.SAVE_ERROR)
-        else { write(target, bytes); signal(Event.SAVED) }
+        else { write(target, bytes); if (!silent) signal(Event.SAVED) }
     }
 
     private fun restoreState(target: File) {
@@ -297,11 +306,23 @@ internal class Playback(
         var last = System.nanoTime()
         var deadline = last
         var savedAt = last
+        var played = 0L
+        var interacted = false
+        var dirty = false
+        fun checkpoint() {
+            if (!offline || !autosave || imported || !dirty || !interacted) return
+            try {
+                saveState(autoFile, silent = true)
+            } catch (_: IOException) { signal(Event.SAVE_ERROR) }
+            dirty = false
+            played = 0
+        }
         try {
             while (!closed) {
                 if (cable != null && !cable.connected) { signal(Event.DISCONNECTED); break }
                 processCommand(first, other)
                 if (imported) break
+                if (background) checkpoint()
                 if (paused || background || displays.get(0) == null) {
                     if (!waiting) {
                         track?.pause()
@@ -321,6 +342,7 @@ internal class Playback(
                 lower.clear()
                 sound.clear()
                 val keys = pads.get(0)
+                if (keys != 0 || stylus >= 0) interacted = true
                 val count = if (cable != null) {
                     gb?.nativeCableStep(pixels, sound, keys, cable)
                         ?: requireNotNull(gba).nativeCableStep(pixels, sound, keys, cable, cable.host)
@@ -361,12 +383,16 @@ internal class Playback(
                 }
                 if (now - savedAt >= 15_000_000_000L) { flushRam(); savedAt = now }
                 val period = if (ds) 16_715_000L else 16_742_706L
+                dirty = true
+                played += if (fast) period / 2 else period
+                if (played >= 120_000_000_000L) checkpoint()
                 deadline = maxOf(now - period, deadline + if (fast) period / 2 else period)
                 LockSupport.parkNanos(deadline - System.nanoTime())
             }
         } finally {
             track?.release()
             flushRam()
+            if (closed) checkpoint()
         }
     }
 
