@@ -57,6 +57,7 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
             }
         },
         dismissButton = { TextButton(onClick = { folderInfo = false }) { Text(t.close) } })
+    var multi by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var favorites by rememberSaveable { mutableStateOf(false) }
@@ -66,6 +67,7 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
             (it.title.contains(q, true) || it.type.contains(q, true)) }
     }
     fun closeSearch() { searching = false; query = "" }
+    BackHandler(multi && !searching) { multi = false }
     BackHandler(searching) { closeSearch() }
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -85,13 +87,12 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     if (!busy) Action(Icons.Default.CreateNewFolder, t("Importer un dossier", "Import a folder")) { folderInfo = true }
                     Action(Icons.Default.Search, t.search) { searching = true }
-                    Action(Icons.Default.People, t.multiplayer, onLink)
                     Action(Icons.Default.Settings, t.settings, onSettings)
                 }
             }
         },
         floatingActionButton = {
-            if (games.isNotEmpty() && !busy) {
+            if (games.isNotEmpty() && !busy && !multi) {
                 ExtendedFloatingActionButton(onClick = onImport, icon = { Icon(Icons.Default.Add, null) },
                     text = { Text(t.importRoms) })
             }
@@ -124,11 +125,13 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!favorites, { favorites = false }, { Text(t("Tous", "All") + " · " + games.size) })
-                    FilterChip(favorites, { favorites = true }, { Text(t("Favoris", "Favorites")) })
+                    FilterChip(!favorites && !multi, { multi = false; favorites = false }, { Text(t("Tous", "All") + " · " + games.size) })
+                    FilterChip(favorites && !multi, { multi = false; favorites = true }, { Text(t("Favoris", "Favorites")) })
+                    FilterChip(multi, { multi = true; favorites = false }, { Text(t("Multijoueur", "Multiplayer")) })
                 }
-                if (visible.isEmpty()) Text(t("Aucun jeu trouvé", "No games found"), Modifier.padding(vertical = 24.dp))
-                LazyVerticalGrid(GridCells.Adaptive(148.dp), modifier = Modifier.weight(1f),
+                if (multi) MultiplayerTab(t, visible, onLink, onPlay)
+                else if (visible.isEmpty()) Text(t("Aucun jeu trouvé", "No games found"), Modifier.padding(vertical = 24.dp))
+                else LazyVerticalGrid(GridCells.Adaptive(148.dp), modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp)) {
                     items(visible, key = { it.file.name }) { game ->

@@ -178,7 +178,7 @@ private fun Mochi(library: RomLibrary) {
                         onLink = { remote = false; pairing = true })
                 }
                 if (pairing) {
-                    PairDialog(t, games.filter { it.linkable || (remote && it.type == "gba") }, first,
+                    PairDialog(t, games.filter { (it.linkable || (remote && it.type == "gba")) && prefs.getBoolean("online-" + it.id, true) }, first,
                         remote = remote, onRemote = { remote = !remote; first = null },
                         onDismiss = { pairing = false; first = null },
                         onPick = { game ->
