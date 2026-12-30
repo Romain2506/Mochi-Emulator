@@ -216,10 +216,27 @@ class CartridgeTest {
             ui.onNode(hasSetTextAction()).performTextReplacement("pro")
             ui.onNodeWithText("Probe").performClick()
             ui.waitUntil(15000) {
-                ui.onAllNodes(hasContentDescription("Pause") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+                ui.onAllNodes(hasText("Menu") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
             ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("Probe").assertExists()
             ui.onNodeWithText("Sauvegarde rapide").assertExists()
+            ui.onNodeWithText("Modifier les commandes").performScrollTo().performClick()
+            ui.onNodeWithText("Taille des commandes", substring = true).assertExists()
+            ui.onNodeWithText("Réinitialiser").performScrollTo().performClick()
+            ui.onNodeWithText("Vitesse ×2").performScrollTo().performClick()
+            ui.onNodeWithText("Capture").performScrollTo().performClick()
+            ui.onNodeWithText("Sauver").performScrollTo().performClick()
+            ui.onNodeWithText("Terminé").performScrollTo().performClick()
+            ui.onNodeWithText("Retour au jeu").performScrollTo().performClick()
+            ui.onNodeWithContentDescription("Capture").assertExists()
+            ui.onNodeWithContentDescription("Sauver").assertExists()
+            val options = PadOptions.read(library.prefs, "gb")
+            assertTrue(options.capture && options.fast && options.save)
+            tap("Vitesse ×2")
+            ui.onNodeWithText("×2").assertExists()
+            tap("Vitesse ×2")
+            ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("Codes de triche").performScrollTo().performClick()
             ui.onNode(hasSetTextAction()).performTextInput("invalid")
             ui.onNodeWithText("Appliquer").assertIsNotEnabled()
@@ -231,9 +248,12 @@ class CartridgeTest {
             ui.waitUntil(5000) { state.length() > 0 }
             ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("Charger").performScrollTo().performClick()
-            tap("Pause")
+            ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("Pause").performScrollTo().performClick()
             ui.onNodeWithText("Reprendre").performClick()
-            tap("Fermer")
+            ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("Quitter le jeu").performScrollTo().performClick()
+            ui.onNodeWithText("Probe").assertExists()
         }
     }
 }

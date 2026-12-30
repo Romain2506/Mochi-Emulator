@@ -16,8 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,7 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -78,8 +77,8 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     var speed by remember { mutableStateOf(false) }
     var level by remember { mutableFloatStateOf(volume) }
     val prefs = remember { RomLibrary(context.applicationContext).prefs }
-    val sizeKey = "padSize-" + game.type
-    var padScale by remember { mutableFloatStateOf(prefs.getFloat(sizeKey, 1f)) }
+    var pad by remember { mutableStateOf(PadOptions.read(prefs, game.type)) }
+    val padScale = pad.size
     val solo = peer == null && cable == null
     val offline = solo && !(session.ds && prefs.getBoolean("wfc", false))
     val screenshot = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
@@ -96,18 +95,11 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     }
     BackHandler { if (ready) showMenu(!menu) else onExit() }
 
-    CompositionLocalProvider(LocalPadScale provides padScale) {
+    fun capture() { screenshot.launch("Mochi-" + System.currentTimeMillis() + ".png") }
+    fun turbo(active: Boolean) { speed = active; session.turbo = active }
+
+    CompositionLocalProvider(LocalPad provides pad) {
         Column(Modifier.fillMaxSize().background(Color(0xff10121b))) {
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onExit) { Icon(Icons.Default.Close, t.close, tint = Color.White) }
-                Text(if (showFps) "$fps FPS" else game.title, Modifier.weight(1f), color = Color.White,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (speed) Text("×2", color = Color(0xffd0bcff))
-                IconButton(enabled = ready, onClick = { togglePause() }) {
-                    Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                        if (paused) t("Reprendre", "Resume") else "Pause", tint = Color.White)
-                }
-            }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val wide = maxWidth > maxHeight
                 val controlsHeight = minOf(maxHeight * (.39f * padScale), 300.dp * padScale)
@@ -129,6 +121,13 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                         Pad(session, 0, Side.BOTH, vibrate, Modifier.fillMaxWidth().height(controlsHeight))
                     }
                 }
+                if (showFps || speed) {
+                    Row(Modifier.align(Alignment.TopCenter).background(Color(0xaa10121b)).padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (showFps) Text("$fps FPS", color = Color.White)
+                        if (speed) Text("×2", color = Color(0xffd0bcff))
+                    }
+                }
                 if (!ready || paused) {
                     Box(Modifier.fillMaxSize().background(Color(0xb010121b)), contentAlignment = Alignment.Center) {
                         if (!ready) CircularProgressIndicator()
@@ -136,29 +135,45 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                    if (offline && pad.fast) Shortcut(Icons.Default.FastForward, t("Vitesse ×2", "Double speed"), ready, speed) { turbo(!speed) }
+                    if (pad.capture) Shortcut(Icons.Default.PhotoCamera, t("Capture", "Screenshot"), ready) { capture() }
+                }
                 FilledTonalButton(enabled = ready, onClick = { showMenu(true) }) {
                     Icon(Icons.Default.Menu, null)
                     Spacer(Modifier.width(8.dp))
                     Text("Menu")
                 }
+                Row(Modifier.weight(1f)) {
+                    if (offline && pad.save) Shortcut(Icons.Default.Save, t("Sauver", "Save"), ready) { session.submit(Command.SAVE) }
+                    if (pad.pause) Shortcut(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                        if (paused) t("Reprendre", "Resume") else "Pause", ready) { togglePause() }
+                }
             }
         }
     }
 
-    if (menu) PlayerMenu(t, session, offline, paused, level, muted, speed, padScale,
+    if (menu) PlayerMenu(t, session, offline, paused, level, muted, speed, pad,
         close = { showMenu(false) }, pause = { togglePause() }, quit = onExit,
-        capture = { screenshot.launch("Mochi-" + System.currentTimeMillis() + ".png") },
+        capture = ::capture,
         volume = { value, mute ->
             level = value
             muted = mute
             session.volume = if (mute) 0f else value
         },
-        turbo = { speed = it; session.turbo = it },
-        resize = { padScale = it; prefs.edit().putFloat(sizeKey, it).apply() })
+        turbo = ::turbo,
+        customize = { pad = it; it.store(prefs, game.type) })
 }
 
-private val LocalPadScale = compositionLocalOf { 1f }
+@Composable
+private fun Shortcut(icon: ImageVector, label: String, ready: Boolean, active: Boolean = false, action: () -> Unit) {
+    IconButton(onClick = action, enabled = ready) {
+        Icon(icon, label, tint = if (!ready) Color.Gray else if (active) Color(0xffcbb7ff) else Color.White)
+    }
+}
+
+private val LocalPad = compositionLocalOf { PadOptions() }
 
 @Composable
 private fun PlayerHalf(session: Playback, player: Int, vibrate: Boolean, t: Labels, modifier: Modifier) {
@@ -218,10 +233,10 @@ private enum class Side { LEFT, RIGHT, BOTH }
 
 @Composable
 private fun Pad(session: Playback, player: Int, side: Side, vibrate: Boolean, modifier: Modifier) {
-    val scale = LocalPadScale.current
-    AndroidView(modifier = modifier, factory = { context ->
+    val pad = LocalPad.current
+    AndroidView(modifier = modifier.alpha(pad.opacity), factory = { context ->
         TouchPad(context, session, player, side, vibrate)
-    }, update = { it.scaleFactor = scale })
+    }, update = { it.options = pad })
 }
 
 private class TouchPad(context: Context, val session: Playback, val player: Int, val side: Side,
@@ -231,7 +246,7 @@ private class TouchPad(context: Context, val session: Playback, val player: Int,
     private val keys = ArrayList<Key>()
     private var held = 0
 
-    var scaleFactor = 1f
+    var options = PadOptions()
         set(value) {
             if (value == field) return
             field = value
@@ -246,12 +261,14 @@ private class TouchPad(context: Context, val session: Playback, val player: Int,
         if (w == 0 || h == 0) return
         val span = if (side == Side.BOTH) w / 2f else w.toFloat()
         val spread = min(span / 8.3f, h / 10.1f)
-        val r = spread * scaleFactor
+        val r = spread * options.size
         val cy = h * .61f
         val gap = spread * 2.65f
         val top = h * .15f
         fun add(text: String, mask: Int, x: Float, y: Float, radius: Float = r) {
-            keys.add(Key(text, mask, x, y, radius))
+            val swap = options.swap && (mask == 1 || mask == 2)
+            val label = if (!swap) text else if (mask == 1) "B" else "A"
+            keys.add(Key(label, if (swap) 3 - mask else mask, x, y, radius))
         }
         if (side != Side.RIGHT) {
             val x = span * .49f
@@ -283,7 +300,7 @@ private class TouchPad(context: Context, val session: Playback, val player: Int,
             val small = k.label.length > 1
             paint.color = when {
                 held and k.mask != 0 -> 0xffcbb7ff.toInt()
-                k.mask <= 2 -> 0xff7453c8.toInt()
+                k.mask <= 2 -> if (options.peach) 0xffb84a40.toInt() else 0xff7453c8.toInt()
                 else -> 0xff30364b.toInt()
             }
             val rx = if (small) k.r * 2.2f else k.r
