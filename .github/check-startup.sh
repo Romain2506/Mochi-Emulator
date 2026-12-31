@@ -13,7 +13,21 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
     done
 done
 adb shell getprop ro.product.cpu.abilist | tee smoke/abi.txt
-adb install "$apk" 2>&1 | tee smoke/install.txt
+# Exercise an in-place update with a lower version and the runner's ephemeral debug certificate.
+tools="$ANDROID_HOME/build-tools/35.0.0"
+fixture=$(mktemp -d)
+cat > "$fixture/AndroidManifest.xml" <<XML
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$pkg" android:versionCode="1">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+    <application android:hasCode="false" android:debuggable="true"/>
+</manifest>
+XML
+"$tools/aapt2" link -I "$ANDROID_HOME/platforms/android-35/android.jar" --manifest "$fixture/AndroidManifest.xml" -o "$fixture/base.apk"
+"$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android "$fixture/base.apk"
+adb install "$fixture/base.apk" 2>&1 | tee smoke/baseline.txt
+adb shell run-as "$pkg" touch update-probe
+adb install -r "$apk" 2>&1 | tee smoke/install.txt
+adb shell run-as "$pkg" ls update-probe
 adb shell dumpsys package "$pkg" > smoke/package.txt
 grep -F "primaryCpuAbi=x86_64" smoke/package.txt
 adb shell settings put system accelerometer_rotation 1

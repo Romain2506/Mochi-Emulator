@@ -94,14 +94,14 @@ jobs:
         run: |
           tasks=(:app:assembleDebug :app:assembleDebugAndroidTest test lint :app:lintRelease)
           if [[ "$RELEASE" == true ]]; then tasks+=(:app:assembleRelease :app:bundleRelease); fi
-          ./gradlew "${tasks[@]}" -PmochiTestEmulator=true --continue --stacktrace --console=plain --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' |& tee gradle.log
+          ./gradlew "${tasks[@]}" -PmochiTestEmulator=true --no-daemon --continue --stacktrace --console=plain --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' |& tee gradle.log
       - name: Stage only installable packages for the signing job
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/staging"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/staging/"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/staging/debug.input"
           if [[ "${{ inputs.build_type == 'release' }}" == true ]]; then
             cp app/build/outputs/apk/release/app-release-unsigned.apk app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/staging/"
           fi
@@ -147,7 +147,14 @@ jobs:
           name: mochi-startup
           path: smoke/
           retention-days: 7
+      - name: Record hosted runner resources
+        if: always()
+        run: |
+          free -h
+          df -h "$RUNNER_TEMP"
       - uses: github/codeql-action/analyze@v4
+        with:
+          threads: 2
         if: ${{ !cancelled() && hashFiles('gradle.log') != '' }}
       - name: OWASP dependencies
         timeout-minutes: 30
@@ -204,7 +211,7 @@ jobs:
           test -x "$signer"
           mkdir signed
           src=packages
-          apk="$src/app-debug.apk"
+          apk="$src/debug.input"
           expected_id=com.mochi.emulator.debug
           if [[ "$CHANNEL" == release ]]; then
             apk="$src/app-release-unsigned.apk"
