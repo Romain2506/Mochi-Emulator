@@ -1,6 +1,8 @@
 package com.mochi.emulator
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -115,8 +117,8 @@ internal fun fetchPublicData(url: String): ByteArray {
     try {
         request.instanceFollowRedirects = false
         request.connectTimeout = 5000
-        request.readTimeout = 6000
-        require(request.responseCode == 200)
+        request.readTimeout = 15000
+        if (request.responseCode != 200) throw java.io.IOException("HTTP ${request.responseCode}")
         val bytes = java.io.ByteArrayOutputStream()
         request.inputStream.use { input ->
             val buffer = ByteArray(8192)
@@ -132,6 +134,21 @@ internal fun fetchPublicData(url: String): ByteArray {
 }
 
 internal class CoverSearch(private val context: Context) {
+    private val gbaPaths by lazy {
+        context.assets.open("gba-covers.txt").bufferedReader().useLines { lines ->
+            lines.associate { it.substringBefore(' ') to it.substringAfter(' ') }
+        }
+    }
+
+    private fun cartridgeCover(game: Cartridge): String? {
+        if (game.type != "gba" || game.file.length() < 0xb0) return null
+        val code = RandomAccessFile(game.file, "r").use { input ->
+            input.seek(0xac)
+            ByteArray(4).also { input.readFully(it) }.toString(Charsets.US_ASCII)
+        }
+        return gbaPaths[code]
+    }
+
     private val indices = mutableMapOf<String, CoverIndex>()
     private fun catalogue(type: String, base: String): CoverIndex = indices.getOrPut(type) {
         val cache = File(context.cacheDir, "covers-$type.txt")
@@ -158,18 +175,20 @@ internal class CoverSearch(private val context: Context) {
         }
         val base = "https://thumbnails.libretro.com/" + Uri.encode("Nintendo - $system") + "/Named_Boxarts/"
         val library = RomLibrary(context)
-        val release = if (!replace) library.prefs.getString("release-" + game.id, null) else null
-        val screenshot = release?.let { id ->
-            context.releases().find { it.id == id }?.pictures?.firstOrNull { it.endsWith(".png",true) }
-        }
-        val url = screenshot ?: run {
+        val codeMatch = if (replace) null else cartridgeCover(game)
+        fun byTitle(): String? {
             val index = catalogue(game.type, base)
-            val name = index.best(title) ?: if (!replace) index.best(game.displayName) else null
-            if (name == null) return false
-            base + name + ".png"
+            return index.best(title) ?: if (!replace) index.best(game.displayName) else null
         }
+        val name = codeMatch ?: byTitle() ?: return false
         if (!context.canDownload(library.prefs.getBoolean("catalogWifi",false))) return false
-        val raw = fetchPublicData(url)
+        val repo = "Nintendo_-_" + system.replace(' ', '_')
+        val raw = try {
+            fetchPublicData("https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/Named_Boxarts/$name.png")
+        } catch (_: java.io.IOException) {
+            if (!context.canDownload(library.prefs.getBoolean("catalogWifi", false))) return false
+            fetchPublicData(base + name + ".png")
+        }
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
         require(opts.outMimeType == "image/png" && opts.outWidth in 1..4096 && opts.outHeight in 1..4096)
@@ -184,4 +203,11 @@ internal class CoverSearch(private val context: Context) {
         }
         return true
     }
+}
+
+internal fun Context.canDownload(wifiOnly: Boolean): Boolean {
+    val manager = getSystemService(ConnectivityManager::class.java) ?: return false
+    val network = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+    return network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        (!wifiOnly || network.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !network.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
 }

@@ -29,6 +29,12 @@ internal fun PlayerMenu(
 ) {
     var saves by remember { mutableStateOf(false) }
     var preferences by remember { mutableStateOf(false) }
+    var confirmExit by remember { mutableStateOf(false) }
+    if (confirmExit) AlertDialog(onDismissRequest = { confirmExit = false },
+        title = { Text(t("Quitter le jeu ?", "Exit game?")) },
+        text = { Text(session.game.displayName) },
+        confirmButton = { TextButton(quit) { Text(t("Quitter", "Exit")) } },
+        dismissButton = { TextButton({ confirmExit = false }) { Text(t("Annuler", "Cancel")) } })
     if (preferences) {
         Dialog(onDismissRequest = { preferences = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
@@ -73,9 +79,12 @@ internal fun PlayerMenu(
                         color = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                         border = if (chosen) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
                         Column(Modifier.padding(4.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-                            val preview = session.preview(session.slot(i))
-                            if (preview != null) SlotPreview(preview,Modifier.fillMaxWidth().height(38.dp))
-                            else Icon(Icons.Default.AddPhotoAlternate,null,Modifier.size(38.dp).padding(7.dp))
+                            if (prefs.getBoolean("menuPreviews", true)) {
+                                val preview = session.preview(session.slot(i))
+                                if (preview != null) SlotPreview(preview,Modifier.fillMaxWidth().height(38.dp))
+                                else Icon(if (session.slot(i).exists()) Icons.Default.Save else Icons.Default.Add,
+                                    null, Modifier.size(38.dp).padding(7.dp))
+                            }
                             Text(if (i == 0) t("Rapide","Quick") else "$i",style = MaterialTheme.typography.labelMedium)
                         }
                     }
@@ -100,10 +109,11 @@ internal fun PlayerMenu(
         val compact = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
         @Composable fun RowScope.Tool(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
             selected: Boolean = false, action: () -> Unit) {
-            Surface(action, Modifier.weight(1f), shape = MaterialTheme.shapes.large,
-                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer) {
-                Column(Modifier.padding(horizontal = 3.dp,vertical = 7.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(icon,null,Modifier.size(21.dp))
+            Surface(action, Modifier.weight(1f).heightIn(min = 60.dp), shape = MaterialTheme.shapes.large,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Column(Modifier.padding(horizontal = 3.dp,vertical = 5.dp),horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Icon(icon,null,Modifier.size(22.dp), tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
                     Text(label,style = MaterialTheme.typography.labelMedium,textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
@@ -121,21 +131,22 @@ internal fun PlayerMenu(
             Tool(t.settings,Icons.Default.Settings) { preferences = true }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (prefs.getBoolean("menuVolume", true)) {
             Icon(if (level == 0f) Icons.Default.VolumeOff else Icons.Default.VolumeUp, t.sound)
             Slider(level, volume, Modifier.weight(1f))
             Text((level * 100).roundToInt().toString() + " %", style = MaterialTheme.typography.labelMedium)
-        }
-        OutlinedButton(pause, Modifier.fillMaxWidth(), contentPadding = compact) {
-            Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(if (paused) t("Reprendre","Resume") else "Pause")
+            } else Spacer(Modifier.weight(1f))
+            FilledTonalButton(pause, contentPadding = compact) {
+                Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(18.dp))
+                Text(if (paused) t("Reprendre","Resume") else "Pause")
+            }
         }
         @Composable fun ExitActions(resumeModifier: Modifier, exitModifier: Modifier) {
             Button({ if (paused) pause() else close() }, resumeModifier, contentPadding = compact) {
                 Icon(Icons.Default.PlayArrow,null)
                 Text(t("Retour au jeu", "Back to game"))
             }
-            TextButton(quit, exitModifier, contentPadding = compact) {
+            TextButton({ if (prefs.getBoolean("askExit", false)) confirmExit = true else quit() }, exitModifier, contentPadding = compact) {
                 Text(t("Quitter le jeu", "Exit game"), color = MaterialTheme.colorScheme.error)
             }
         }
@@ -151,7 +162,8 @@ internal fun PlayerMenu(
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         Box(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
             val split = home && landscape
-            Surface(Modifier.widthIn(max = if (split) 820.dp else 440.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+            Surface(Modifier.widthIn(max = if (split) 900.dp else 440.dp).fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge) {
                 val scroll = rememberScrollState()
                 LaunchedEffect(controls, editing, saves) { scroll.scrollTo(0) }
                 @Composable fun Header() {
@@ -169,7 +181,8 @@ internal fun PlayerMenu(
                                 controls -> t("Modifier les commandes", "Edit controls")
                                 editing -> t("Codes de triche", "Cheat codes")
                                 else -> game.displayName
-                            }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(game.type.uppercase() + if (offline) "   •   " + t("Solo", "Solo") else "   •   " + t("Connecté", "Linked"),
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                         }
@@ -179,7 +192,7 @@ internal fun PlayerMenu(
                     }
                 }
                 Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(if (home) 12.dp else 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (home) 2.dp else 10.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(if (home) 6.dp else 10.dp)) {
                     if (!split) Header()
                     if (saves) {
                         SavePanel(t, session, ::submit)

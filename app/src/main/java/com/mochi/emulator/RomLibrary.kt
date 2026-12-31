@@ -83,7 +83,6 @@ internal class RomLibrary(internal val context: Context) {
         }
     }
 
-    fun importAuthorRelease(name: String, input: InputStream) = copy(name, input)
 
     private fun copy(name: String, input: InputStream): String {
         val type = name.substringAfterLast('.', "").lowercase()

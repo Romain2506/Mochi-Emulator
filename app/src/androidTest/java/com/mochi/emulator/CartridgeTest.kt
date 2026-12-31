@@ -20,18 +20,18 @@ class CartridgeTest {
     private val screen = ByteBuffer.allocateDirect(240 * 160 * 4)
     private val audio = ByteBuffer.allocateDirect(4096)
 
-    @Test fun catalogueAndControllerAssets() {
-        val games = context.releases()
-        assertTrue(games.size >= 40)
-        assertEquals(games.size, games.distinctBy { it.job }.size)
+    @Test fun coversAndControllerAssets() {
+        val rows = context.assets.open("gba-covers.txt").bufferedReader().use { it.readLines() }
+        val paths = rows.associate { it.substringBefore(' ') to it.substringAfter(' ') }
+        assertEquals(rows.size, paths.size)
+        assertTrue(paths.size > 2000)
+        assertTrue(paths.all { (code, path) ->
+            code.matches(Regex("[A-Z0-9]{4}")) && path.isNotBlank() && path.none { it in "/?#\\" }
+        })
+        assertEquals("Pokemon%20-%20Version%20Emeraude%20%28France%29", paths["BPEF"])
+        assertTrue(paths.getValue("BPEE").contains("Emerald"))
         assertEquals(40, skins.distinctBy { it.name }.size)
         for (skin in skins) assertEquals(skin, parseSkin(skin.json(),null))
-        for (game in games) {
-            assertTrue(game.url.startsWith("https://raw.githubusercontent.com/"))
-            assertTrue(game.id.matches(Regex("[a-f0-9]{40}")))
-            assertTrue(game.size in 32768L..RomFormat.limits.getValue(game.platform.lowercase()) * 1048576L)
-            assertFalse(game.description.isBlank())
-        }
     }
 
     // Original diagnostic program. Set a test tone and map button A to the background shade.
@@ -233,18 +233,18 @@ class CartridgeTest {
 
     @Test fun browseOfflineAndPickTheme() {
         val prefs = RomLibrary(context).prefs
-        val showImages = prefs.getBoolean("screenshots",true)
-        prefs.edit().putBoolean("screenshots",false).apply()
+        val original = prefs.getBoolean("denseGrid", false)
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
-                ui.onNodeWithText("Catalogue").performScrollTo().performClick()
-                ui.onNode(hasSetTextAction()).performTextInput("2048")
-                val result = hasText("2048") and hasClickAction() and !hasSetTextAction()
-                ui.waitUntil(10000) { ui.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
-                ui.onNode(result).assertIsDisplayed().performClick()
-                ui.onNodeWithText("Télécharger").assertExists()
-                ui.onNodeWithText("Ma note", substring = true).assertExists()
+                ui.onNodeWithText("Catalogue").assertDoesNotExist()
+                ui.onNodeWithText("Importer").assertExists()
+                ui.onNodeWithText("Paramètres").performClick()
+                ui.onNodeWithText("Bibliothèque").performScrollTo().performClick()
+                ui.onNodeWithText("Grille compacte").performScrollTo().performClick()
+                ui.waitUntil(5000) { prefs.getBoolean("denseGrid", false) != original }
                 ui.onNodeWithContentDescription("Retour").performClick()
+                ui.onNodeWithText("Menu en jeu").performScrollTo().performClick()
+                ui.onNodeWithText("Aperçus des sauvegardes").assertExists()
                 ui.onNodeWithContentDescription("Retour").performClick()
                 ui.onNodeWithText("Thèmes").performClick()
                 ui.onNodeWithText("Mes thèmes").assertExists()
@@ -253,7 +253,7 @@ class CartridgeTest {
                 ui.onNodeWithText("Créer").assertExists()
                 ui.onNodeWithText("Fermer").performClick()
             }
-        } finally { prefs.edit().putBoolean("screenshots",showImages).apply() }
+        } finally { prefs.edit().putBoolean("denseGrid",original).apply() }
     }
 
     @Test fun libraryAndControls() {

@@ -26,18 +26,11 @@ import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    private var requested by mutableStateOf<String?>(null)
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        requested = intent.getStringExtra("showRelease")
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val library = RomLibrary(applicationContext)
-        if (savedInstanceState == null) requested = intent.getStringExtra("showRelease")
-        setContent { Mochi(library, requested) { requested = null } }
+        setContent { Mochi(library) }
     }
 }
 
@@ -53,7 +46,7 @@ internal class Labels(val french: Boolean) {
 }
 
 @Composable
-private fun Mochi(library: RomLibrary, requested: String?, handled: () -> Unit) {
+private fun Mochi(library: RomLibrary) {
     val prefs = library.prefs
     var french by remember { mutableStateOf(prefs.getBoolean("fr", true)) }
     val t = remember(french) { Labels(french) }
@@ -61,12 +54,7 @@ private fun Mochi(library: RomLibrary, requested: String?, handled: () -> Unit) 
         ?: if (prefs.getBoolean("dark", false)) ThemeMode.DARK else ThemeMode.LIGHT) }
     var accent by remember { mutableIntStateOf(prefs.getInt("accent", 1).coerceIn(mochiAccents.indices)) }
     var tab by rememberSaveable { mutableStateOf(MochiTab.HOME) }
-    var catalogue by rememberSaveable { mutableStateOf(false) }
     var themeTarget by rememberSaveable { mutableStateOf("all") }
-    val releases by produceState(emptyList<Release>()) {
-        value = withContext(Dispatchers.IO) { library.context.releases() }
-    }
-    var transferRevision by remember { mutableIntStateOf(0) }
     var details by remember { mutableStateOf<Cartridge?>(null) }
     var volume by remember { mutableFloatStateOf(prefs.getFloat("volume", .7f)) }
     var haptics by remember { mutableStateOf(prefs.getBoolean("vibrate", true)) }
@@ -84,24 +72,8 @@ private fun Mochi(library: RomLibrary, requested: String?, handled: () -> Unit) 
     var disconnected by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
     var first by remember { mutableStateOf<Cartridge?>(null) }
-    LaunchedEffect(requested, games, active) {
-        if (requested != null && active == null && games.isNotEmpty()) {
-            details = games.find { prefs.getString("release-" + it.id, null) == requested }
-            if (details != null) catalogue = false
-            handled()
-        }
-    }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    DisposableEffect(library) {
-        val transfers = library.context.downloadPrefs()
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            transferRevision++
-            if (key?.startsWith("installed-") == true) change++
-        }
-        transfers.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { transfers.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
     LaunchedEffect(change) {
         games = withContext(Dispatchers.IO) { library.list() }
     }
@@ -244,14 +216,13 @@ private fun Mochi(library: RomLibrary, requested: String?, handled: () -> Unit) 
                                     prefs.registerOnSharedPreferenceChangeListener(listener)
                                     onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
                                 }
-                                MochiHome(t, games, greeting, { tab = MochiTab.GAMES }, { catalogue = true }) { launch(it, null) }
+                                MochiHome(t, games, greeting, { tab = MochiTab.GAMES }, { if (!busy) picker.launch(arrayOf("*/*")) }) { launch(it, null) }
                                 Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) { SnackbarHost(snackbar) }
                             }
                             MochiTab.THEMES -> SkinGallery(t, prefs, games, appearance, themeTarget)
                             MochiTab.SETTINGS -> showSettings { tab = MochiTab.HOME }
                             MochiTab.GAMES -> LibraryPage(t, games, busy, snackbar,
                         onSettings = { tab = MochiTab.SETTINGS },
-                        onCatalogue = { catalogue = true },
                         onFolder = { folderPicker.launch(null) },
                         onScan = if (prefs.contains("mochiTree")) ({ importTask {
                             val result = library.importFolder(MochiFiles(library.context).roms())
@@ -266,18 +237,8 @@ private fun Mochi(library: RomLibrary, requested: String?, handled: () -> Unit) 
                         }
                     }
                 }
-                if (catalogue && session == null) CatalogueDialog(t, games, releases, transferRevision,
-                    close = { catalogue = false },
-                    importFiles = {
-                        catalogue = false
-                        tab = MochiTab.GAMES
-                        picker.launch(arrayOf("*/*"))
-                    }) {
-                    catalogue = false
-                    launch(it, null)
-                }
                 details?.let { game ->
-                    GameDetails(t, game, releases, close = { details = null },
+                    GameDetails(t, game, close = { details = null },
                         cover = { details = null; coverGame = game },
                         play = { details = null; launch(game, null) },
                         themes = { details = null; themeTarget = game.id; tab = MochiTab.THEMES })

@@ -43,7 +43,8 @@ internal fun MochiNavigation(t: Labels, tab: MochiTab, pick: (MochiTab) -> Unit,
             Box(Modifier.weight(1f)) { content() }
         } else Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) { content() }
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, windowInsets = WindowInsets(0, 0, 0, 0)) {
+            NavigationBar(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp).clip(RoundedCornerShape(28.dp)),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, windowInsets = WindowInsets(0, 0, 0, 0)) {
                 items.forEach { (page, label, icon) ->
                     NavigationBarItem(tab == page, { pick(page) }, { Icon(icon, null) },
                         colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -57,7 +58,8 @@ internal fun MochiNavigation(t: Labels, tab: MochiTab, pick: (MochiTab) -> Unit,
 
 @Composable
 internal fun MochiHome(t: Labels, games: List<Cartridge>, name: String, onGames: () -> Unit,
-    onCatalogue: () -> Unit, onPlay: (Cartridge) -> Unit) {
+    onImport: () -> Unit, onPlay: (Cartridge) -> Unit) {
+    val prefs = RomLibrary(androidx.compose.ui.platform.LocalContext.current.applicationContext).prefs
     val recent = games.filter { it.played > 0 }.take(8)
     val favorite = games.filter { it.favorite }.take(12)
     var captures by remember { mutableStateOf(false) }
@@ -66,22 +68,28 @@ internal fun MochiHome(t: Labels, games: List<Cartridge>, name: String, onGames:
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.mochi_mascot),null,Modifier.size(62.dp))
-            Text("Mochi",Modifier.weight(1f).padding(start = 8.dp),style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Black)
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text("Mochi", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                if (name.isNotBlank() && name != "Mochi") Text(t("Salut $name","Hi $name"),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             FilledTonalIconButton({ captures = true }) { Icon(Icons.Default.PhotoLibrary,t("Captures","Screenshots")) }
             FilledTonalIconButton({ stats = true }) { Icon(Icons.Default.QueryStats,t("Statistiques","Statistics")) }
         }
-        if (name.isNotBlank() && name != "Mochi") Text(t("Salut $name","Hi $name"),
-            style = MaterialTheme.typography.headlineSmall)
         val last = recent.firstOrNull()
         Surface(shape = RoundedCornerShape(34.dp,18.dp,34.dp,18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
             Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (last != null) GameArt(last,Modifier.size(104.dp))
+                if (last != null) GameArt(last,Modifier.size(110.dp))
+                else Icon(Icons.Default.SportsEsports, null, Modifier.size(58.dp))
                 Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (last != null) Text(last.type.uppercase() + "  ·  " +
+                        android.text.format.DateUtils.getRelativeTimeSpanString(last.played),
+                        style = MaterialTheme.typography.labelMedium)
                     Text(last?.displayName ?: t("Ta bibliothèque","Your library"),
                         style = MaterialTheme.typography.titleLarge,maxLines = 2,overflow = TextOverflow.Ellipsis)
-                    if (last != null) Text(last.type.uppercase(),style = MaterialTheme.typography.labelLarge)
+                    if (last == null) Text(if (games.isEmpty()) t("Importe ton premier jeu","Import your first game")
+                        else t("${games.size} à découvrir","${games.size} to explore"), style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = { if (last == null) onGames() else onPlay(last) },
                         colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xff371634),
                             contentColor = androidx.compose.ui.graphics.Color.White),
@@ -93,17 +101,17 @@ internal fun MochiHome(t: Labels, games: List<Cartridge>, name: String, onGames:
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilledTonalButton(onCatalogue,Modifier.weight(1f)) {
-                Icon(Icons.Default.Storefront,null)
+            FilledTonalButton(onImport,Modifier.weight(1f)) {
+                Icon(Icons.Default.FolderOpen,null)
                 Spacer(Modifier.width(6.dp))
-                Text("Catalogue")
+                Text(t("Importer","Import"))
             }
             if (last != null) OutlinedButton(onGames,Modifier.weight(1f)) { Text(t("Mes jeux","My games")) }
         }
-        GameShelf(t("Joués récemment","Recently played"),recent.drop(1),onPlay)
-        GameShelf(t("Favoris","Favourites"),favorite,onPlay)
-        GameShelf(t("À essayer","Try next"),games.filter { it.played == 0L && !it.favorite }.take(8),onPlay)
-        if (games.size > 1) TextButton({ onPlay(games.random()) }, Modifier.fillMaxWidth()) {
+        if (prefs.getBoolean("showRecent", true)) GameShelf(t("Joués récemment","Recently played"),recent.drop(1),onPlay)
+        if (prefs.getBoolean("showFavorites", true)) GameShelf(t("Favoris","Favourites"),favorite,onPlay)
+        if (prefs.getBoolean("showUnplayed", true)) GameShelf(t("À essayer","Try next"),games.filter { it.played == 0L && !it.favorite }.take(8),onPlay)
+        if (games.size > 1 && prefs.getBoolean("showRandom", true)) TextButton({ onPlay(games.random()) }, Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Casino,null)
             Spacer(Modifier.width(8.dp))
             Text(t("Surprends-moi","Surprise me"))

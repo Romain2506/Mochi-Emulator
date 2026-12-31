@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
@@ -40,7 +42,7 @@ private fun Action(icon: ImageVector, label: String, click: () -> Unit) {
 
 @Composable
 internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snackbar: SnackbarHostState,
-    onSettings: () -> Unit, onCatalogue: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
+    onSettings: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
     onFolder: () -> Unit, onScan: (() -> Unit)?, onCover: (Cartridge) -> Unit, onDetails: (Cartridge) -> Unit,
     onPlay: (Cartridge) -> Unit, onLink: () -> Unit) {
     val prefs = RomLibrary(LocalContext.current.applicationContext).prefs
@@ -53,7 +55,6 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
         confirmButton = {
             Column {
                 if (onScan != null) TextButton(onClick = { folderInfo = false; onScan() }) { Text("Mochi Emulator / ROMs") }
-                TextButton(onClick = { folderInfo = false; onCatalogue() }) { Text(t("Catalogue", "Catalogue")) }
                 TextButton(onClick = { folderInfo = false; onFolder() }) { Text(t("Choisir", "Choose")) }
             }
         },
@@ -61,13 +62,15 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
     var multi by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var listMode by rememberSaveable { mutableStateOf(prefs.getBoolean("gamesList", false)) }
+    var listMode by remember { mutableStateOf(prefs.getBoolean("gamesList", false)) }
     var console by rememberSaveable { mutableStateOf("") }
     var favorites by rememberSaveable { mutableStateOf(false) }
-    val visible = remember(games, query, favorites, console, multi) {
-        val q = query.trim()
+    val alphabetical = prefs.getBoolean("alphabetical", false)
+    val visible = remember(games, query, favorites, console, multi, alphabetical) {
+        val q = searchKey(query)
         games.filter { (multi || console.isEmpty() || it.type == console) && (!favorites || it.favorite) &&
-            (it.title.contains(q, true) || it.type.contains(q, true)) }
+            (searchKey(it.title).contains(q) || it.type.contains(q, true)) }
+            .let { matches -> if (alphabetical) matches.sortedBy { searchKey(it.displayName) } else matches }
     }
     fun closeSearch() { searching = false; query = "" }
     BackHandler(multi && !searching) { multi = false }
@@ -86,8 +89,8 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     LaunchedEffect(Unit) { focus.requestFocus() }
                 } else {
                     Image(painterResource(R.drawable.mochi_mascot), null, Modifier.size(40.dp))
-                    Text("Mochi", Modifier.weight(1f).padding(start = 8.dp),
-                        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(t("Mes jeux","My games"), Modifier.weight(1f).padding(start = 8.dp),
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     if (!busy && games.isNotEmpty()) Action(Icons.Default.Add, t.importRoms, onImport)
                     if (!busy) Action(Icons.Default.CreateNewFolder, t("Importer un dossier", "Import a folder")) { folderInfo = true }
                     Action(Icons.Default.Search, t.search) { searching = true }
@@ -126,7 +129,6 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     OutlinedButton(enabled = !busy, onClick = { folderInfo = true }) {
                         Text(t("Importer un dossier", "Import a folder"))
                     }
-                    TextButton(onClick = onCatalogue) { Text("Catalogue") }
                     folderOffer()
                     Text("GB  ·  GBC  ·  GBA  ·  NDS", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.labelLarge)
                     Text(t("ZIP accepté si la ROM est le premier fichier.", "ZIP supported with a ROM as its first file."),
@@ -171,7 +173,7 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                         }
                     }
                 }
-                else LazyVerticalGrid(GridCells.Adaptive(148.dp), modifier = Modifier.weight(1f),
+                else LazyVerticalGrid(GridCells.Adaptive(if (prefs.getBoolean("denseGrid", false)) 104.dp else 148.dp), modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp)) {
                     items(visible, key = { it.file.name }) { game ->
@@ -252,7 +254,8 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
         t("Stockage", "Storage") to Icons.Default.Folder,
         t("Codes de triche", "Cheat codes") to Icons.Default.Code,
         t("À propos", "About") to Icons.Default.Info,
-        t("Téléchargements","Downloads") to Icons.Default.Download
+        t("Bibliothèque","Library") to Icons.Default.CollectionsBookmark,
+        t("Menu en jeu","Game menu") to Icons.Default.SportsEsports
     )
     BackHandler(page >= 0) { page = -1 }
     val scroll = rememberScrollState()
@@ -265,8 +268,16 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
         }
         when (page) {
             -1 -> {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(t.search) }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                TextField(query, { query = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent),
+                    placeholder = { Text(t.search) }, leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) IconButton({ query = "" }) {
+                            Icon(Icons.Default.Clear, t("Effacer","Clear"))
+                        }
+                    })
                 val summaries = listOf(
                     (if (t.french) "Français" else "English") + "   ·   " + t.sound + " " + (volume*100).toInt() + " %",
                     t("Couleurs, mode sombre et OLED","Colours, dark mode and OLED"),
@@ -275,9 +286,18 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
                     t("Dossiers, jaquettes et sauvegardes","Folders, covers and saves"),
                     t("Gérer les codes par jeu","Manage codes per game"),
                     t("Version et code source","Version and source"),
-                    if (prefs.getBoolean("catalogWifi",false)) "Wi-Fi" else t("Wi-Fi et données mobiles","Wi-Fi and mobile data")
+                    t("Accueil, tri, grille et favoris","Home, sorting, grid and favourites"),
+                    t("Aperçus, volume et confirmation de sortie","Previews, volume and exit confirmation")
                 )
-                val matches = sections.indices.filter { (sections[it].first + " " + summaries[it]).contains(query.trim(),true) }
+                val matches = listOf(0, 1, 7, 8, 2, 3, 4, 5, 6).filter {
+                    val keywords = when (it) {
+                        0 -> "langue vibrations FPS volume sound feedback"
+                        4 -> "Wi-Fi images ROM import export"
+                        7 -> "récents ordre alphabétique liste"
+                        else -> ""
+                    }
+                    searchKey(sections[it].first + " " + summaries[it] + " " + keywords).contains(searchKey(query))
+                }
                 if (matches.isEmpty()) Text(t("Aucun réglage trouvé","No matching settings"))
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     for (index in matches) {
@@ -325,6 +345,14 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
             3 -> ProfileEditor(t, prefs)
             4 -> {
                 Preference(t("Jaquettes automatiques", "Automatic covers"), autoCovers, onCovers)
+                StoredSwitch(prefs, "catalogWifi", t("Jaquettes en Wi-Fi uniquement", "Wi-Fi only for covers"), false)
+                val missing = games.count { it.cover?.extension != "cover" }
+                if (autoCovers && missing > 0) {
+                    Button({ onCovers(true); onBack() }, Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Refresh, null)
+                        Text(t("Chercher les jaquettes manquantes", "Retry missing covers") + " · $missing")
+                    }
+                }
                 Text(t("Mochi cherche les jaquettes manquantes sur Libretro. Les noms sont comparés sur le téléphone. Aucune ROM n’est envoyée.",
                     "Mochi fetches missing covers from Libretro. Titles are matched locally. No ROMs are uploaded."))
                 StorageSettings(t)
@@ -332,7 +360,24 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
                     "Games and saves are private and local. Uninstalling Mochi removes these copies."),
                     style = MaterialTheme.typography.bodySmall)
             }
-            7 -> TransferSettings(t, prefs)
+            7 -> {
+                Text(t("Tes jeux", "Your games"), style = MaterialTheme.typography.titleLarge)
+                StoredSwitch(prefs, "alphabetical", t("Trier de A à Z", "Sort A to Z"), false)
+                StoredSwitch(prefs, "gamesList", t("Afficher en liste", "List view"), false)
+                StoredSwitch(prefs, "denseGrid", t("Grille compacte", "Compact grid"), false)
+                Text(t("Accueil", "Home"), style = MaterialTheme.typography.titleLarge)
+                StoredSwitch(prefs, "showRecent", t("Joués récemment", "Recently played"))
+                StoredSwitch(prefs, "showFavorites", t("Favoris", "Favourites"))
+                StoredSwitch(prefs, "showUnplayed", t("À essayer", "Try next"))
+                StoredSwitch(prefs, "showRandom", t("Surprends-moi", "Surprise me"))
+            }
+            8 -> {
+                StoredSwitch(prefs, "menuPreviews", t("Aperçus des sauvegardes", "Save previews"))
+                StoredSwitch(prefs, "menuVolume", t("Barre de volume", "Volume slider"))
+                StoredSwitch(prefs, "askExit", t("Confirmer avant de quitter par le menu", "Confirm exit from menu"), false)
+                Text(t("Pour déplacer ou redimensionner les touches, ouvre Modifier les commandes pendant une partie.",
+                    "To move or resize buttons, open Edit controls during a game."), style = MaterialTheme.typography.bodyMedium)
+            }
             5 -> CheatSettings(t, games, prefs)
             6 -> {
                 val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -346,9 +391,21 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
 }
 
 @Composable
+private fun StoredSwitch(prefs: android.content.SharedPreferences, key: String, label: String, default: Boolean = true) {
+    var value by remember(key) { mutableStateOf(prefs.getBoolean(key, default)) }
+    Preference(label, value) {
+        value = it
+        prefs.edit().putBoolean(key, it).apply()
+    }
+}
+
+@Composable
 private fun Preference(label: String, value: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(value, onCheckedChange = change)
+    Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).toggleable(value, role = Role.Switch, onValueChange = change),
+        color = if (value) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f))
+            Switch(value, onCheckedChange = null)
+        }
     }
 }
