@@ -52,6 +52,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                 Event.STARTED -> { ready = true; onStarted(); null }
                 Event.DISCONNECTED -> { onDisconnect(); null }
                 Event.ERROR -> { onFailure(); null }
+                Event.DELETED -> t("Sauvegarde rapide supprimée", "Snapshot deleted")
                 Event.SAVED -> t("Partie sauvegardée", "State saved")
                 Event.RESTORED -> t("Partie restaurée", "State loaded")
                 Event.NO_STATE -> t("Aucune sauvegarde compatible", "No compatible save")
@@ -143,16 +144,18 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                         Screens(session, Modifier.fillMaxHeight().weight(1f - 2f * space))
                         Pad(session, 0, Side.RIGHT, vibrate, Modifier.fillMaxHeight().weight(space))
                     }
-                    else -> Column(Modifier.fillMaxSize()) {
+                    else -> {
                         val natural = maxWidth * (session.height.toFloat() / session.width) * (if (session.ds) 2f else 1f)
                         val available = maxHeight - controlsHeight
                         val display = minOf(natural, available) * pad.screenScale
                         val free = available - display
                         val top = free * pad.screenY
-                        Spacer(Modifier.height(top))
-                        Screens(session, Modifier.fillMaxWidth().height(display), stacked = true)
-                        Spacer(Modifier.height((free - top) * pad.padY))
-                        Pad(session, 0, Side.BOTH, vibrate, Modifier.fillMaxWidth().height(controlsHeight))
+                        Column(Modifier.fillMaxSize()) {
+                            Spacer(Modifier.height(top))
+                            Screens(session, Modifier.fillMaxWidth().height(display), stacked = true)
+                            Spacer(Modifier.height((free - top) * pad.padY))
+                            Pad(session, 0, Side.BOTH, vibrate, Modifier.fillMaxWidth().height(controlsHeight))
+                        }
                     }
                 }
                 if (!ready || (paused && editor == null)) {

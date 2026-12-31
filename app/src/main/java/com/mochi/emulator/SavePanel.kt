@@ -24,6 +24,7 @@ internal fun SavePanel(t: Labels, session: Playback, submit: (Command) -> Unit) 
     val context = LocalContext.current
     val files = remember { MochiFiles(context.applicationContext) }
     var pending by remember { mutableStateOf<Uri?>(null) }
+    var deleting by remember { mutableIntStateOf(-1) }
     var replace by remember { mutableIntStateOf(-1) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pending = it }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
@@ -48,6 +49,9 @@ internal fun SavePanel(t: Labels, session: Playback, submit: (Command) -> Unit) 
         val name = if (number == 0) t("Rapide", "Quick") else t("Partie $number", "Slot $number")
         SlotCard(session.preview(session.slot(number)), name, if (time == 0L) t("Vide", "Empty")
             else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(java.util.Date(time))) {
+            if (time > 0) IconButton(onClick = { deleting = number }) {
+                Icon(Icons.Default.Delete, t("Supprimer", "Delete") + " · $name", tint = MaterialTheme.colorScheme.error)
+            }
             IconButton(onClick = { if (time > 0) replace = number else submit(Command.Slot(number, false)) }) {
                 Icon(Icons.Default.Save, t("Sauver", "Save") + " · $name")
             }
@@ -66,6 +70,17 @@ internal fun SavePanel(t: Labels, session: Playback, submit: (Command) -> Unit) 
             if (files.root == null) export.launch(session.game.title.take(48) + ".sav")
             else submit(Command.Export(null))
         }, Modifier.weight(1f)) { Text(t("Exporter", "Export")) }
+    }
+    if (deleting >= 0) {
+        val label = if (deleting == 0) t("Rapide", "Quick") else t("Partie $deleting", "Slot $deleting")
+        AlertDialog(onDismissRequest = { deleting = -1 },
+            title = { Text(t("Supprimer « $label » ?", "Delete $label?")) },
+            text = { Text(t("L’instantané, sa miniature et leurs copies synchronisées seront supprimés. La sauvegarde du jeu et la sauvegarde auto restent intactes.",
+                "Delete this snapshot, its preview and synced copies. The game save and autosave stay intact.")) },
+            confirmButton = { TextButton({ submit(Command.DeleteSlot(deleting)) }) {
+                Text(t("Supprimer", "Delete"), color = MaterialTheme.colorScheme.error)
+            } },
+            dismissButton = { TextButton({ deleting = -1 }) { Text(t("Annuler", "Cancel")) } })
     }
     if (pending != null || replace >= 0) {
         fun cancel() { pending = null; replace = -1 }
@@ -93,14 +108,16 @@ internal fun SlotPreview(file: File?, modifier: Modifier) {
 @Composable
 private fun SlotCard(file: File?, name: String, date: String, buttons: @Composable RowScope.() -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            SlotPreview(file, Modifier.size(56.dp, 50.dp))
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleSmall)
-                Text(date, style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SlotPreview(file, Modifier.size(56.dp, 50.dp))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    Text(date, style = MaterialTheme.typography.bodySmall)
+                }
             }
-            buttons()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, content = buttons)
         }
     }
 }

@@ -45,6 +45,8 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
     onSettings: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
     onFolder: () -> Unit, onScan: (() -> Unit)?, onCover: (Cartridge) -> Unit,
     onPlay: (Cartridge) -> Unit, onLink: () -> Unit) {
+    val prefs = RomLibrary(LocalContext.current.applicationContext).prefs
+    var offer by remember { mutableStateOf(!prefs.contains("mochiTree") && !prefs.getBoolean("folderOffered", false)) }
     var folderInfo by remember { mutableStateOf(false) }
     if (folderInfo) AlertDialog(onDismissRequest = { folderInfo = false },
         title = { Text(t("Importer un dossier", "Import a folder")) },
@@ -97,7 +99,16 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     text = { Text(t.importRoms) })
             }
         }) { content ->
+        @Composable fun folderOffer() {
+            if (offer && !searching && !multi && !busy && !prefs.contains("mochiTree")) {
+                StorageSettings(t, introductory = true) {
+                    prefs.edit().putBoolean("folderOffered", true).apply()
+                    offer = false
+                }
+            }
+        }
         Column(Modifier.fillMaxSize().padding(content).padding(horizontal = 16.dp)) {
+            if (games.isNotEmpty()) folderOffer()
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (games.isEmpty()) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
@@ -119,6 +130,7 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     OutlinedButton(enabled = !busy, onClick = { folderInfo = true }) {
                         Text(t("Importer un dossier", "Import a folder"))
                     }
+                    folderOffer()
                     Text("GB  ·  GBC  ·  GBA  ·  NDS", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.labelLarge)
                     Text(t("ZIP accepté si la ROM est le premier fichier.", "ZIP supported with a ROM as its first file."),
                         style = MaterialTheme.typography.bodySmall)

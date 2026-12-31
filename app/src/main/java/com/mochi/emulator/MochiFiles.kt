@@ -17,6 +17,9 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
 internal class MochiFiles(private val context: Context) {
+    companion object {
+        private val copies = java.util.concurrent.Executors.newSingleThreadExecutor()
+    }
     private val resolver = context.contentResolver
     private val prefs = RomLibrary(context).prefs
     val root get() = prefs.getString("mochiTree", null)?.let(Uri::parse)
@@ -37,7 +40,8 @@ internal class MochiFiles(private val context: Context) {
         require(tree.scheme == "content")
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val base = Docs.buildDocumentUriUsingTree(tree, Docs.getTreeDocumentId(tree))
-        val home = directory(base, "Mochi Emulator")
+        val home = if (Docs.getTreeDocumentId(tree).substringAfterLast('/').substringAfterLast(':') == "Mochi Emulator")
+            base else directory(base, "Mochi Emulator")
         for (dir in listOf("ROMs", "Saves", "Captures")) directory(home, dir)
         resolver.takePersistableUriPermission(tree, flags)
         val old = root
@@ -45,6 +49,68 @@ internal class MochiFiles(private val context: Context) {
         if (old != null && (old.authority != tree.authority || Docs.getTreeDocumentId(old) != Docs.getTreeDocumentId(tree))) {
             val oldTree = Docs.buildTreeDocumentUri(old.authority!!, Docs.getTreeDocumentId(old))
             runCatching { resolver.releasePersistableUriPermission(oldTree, flags) }
+        }
+    }
+
+    // Only mirror files created by Mochi. Never adopt or overwrite an unrelated document by name.
+    fun mirror(game: Cartridge, source: java.io.File, remove: Boolean = false) {
+        val home = root ?: return
+        val suffix = source.name.removePrefix(game.id)
+        val key = "mirror/$home/${source.name}"
+        copies.execute {
+            try {
+                if (home != root) return@execute
+                val known = prefs.getString(key, null)?.let(Uri::parse)
+                if (remove) {
+                    if (known != null) {
+                        check(Docs.deleteDocument(resolver, known))
+                        prefs.edit().remove(key).remove("$key/hash").apply()
+                    }
+                    return@execute
+                }
+                if (!source.isFile) return@execute
+                source.inputStream().use { input ->
+                    val hash = if (suffix.endsWith(".sav")) {
+                        val digest = java.security.MessageDigest.getInstance("SHA-256")
+                        val buffer = ByteArray(32768)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                        input.channel.position(0)
+                        android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP)
+                    } else null
+                    val existing = known?.takeIf {
+                        resolver.query(it, arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { c -> c.moveToFirst() } == true
+                    }
+                    if (existing != null && hash != null && hash == prefs.getString("$key/hash", null)) return@execute
+                    val title = game.title.replace(Regex("[^\\p{L}\\p{N} _.-]"), "_").take(60)
+                    val target = existing ?: requireNotNull(Docs.createDocument(resolver, directory(home, "Saves"),
+                        if (suffix.endsWith(".png")) "image/png" else "application/octet-stream",
+                        "$title-${game.id.take(8)}$suffix"))
+                    prefs.edit().putString(key, target.toString()).remove("$key/hash").apply()
+                    requireNotNull(resolver.openOutputStream(target, "wt")).use { out -> input.copyTo(out, 65536) }
+                    if (hash != null) prefs.edit().putString("$key/hash", hash).apply()
+                }
+            } catch (_: Exception) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    val message = if (prefs.getBoolean("fr", true)) "Échec de synchronisation du dossier Saves. Vérifie son accès."
+                        else "Saves folder sync failed. Check folder access."
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    fun syncExisting() {
+        for (game in RomLibrary(context).list()) {
+            val state = if (game.linkable) ".mgba.state" else ".state"
+            val suffixes = listOf("", ".1", ".2", ".3", ".auto")
+            for (suffix in listOf(".sav") + suffixes.flatMap { listOf(state + it, state + it + ".png") }) {
+                val file = java.io.File(context.noBackupFilesDir, game.id + suffix)
+                if (file.isFile) mirror(game, file)
+            }
         }
     }
 
@@ -75,7 +141,7 @@ internal fun Context.readDocument(uri: Uri, limit: Int): ByteArray {
 }
 
 @Composable
-internal fun StorageSettings(t: Labels) {
+internal fun StorageSettings(t: Labels, introductory: Boolean = false, done: () -> Unit = {}) {
     val context = LocalContext.current
     val files = remember { MochiFiles(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -84,17 +150,23 @@ internal fun StorageSettings(t: Labels) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree != null) scope.launch {
             busy = true
-            val ok = withContext(Dispatchers.IO) { runCatching { files.configure(tree) }.isSuccess }
+            val ok = withContext(Dispatchers.IO) { runCatching { files.configure(tree); files.syncExisting() }.isSuccess }
             busy = false
             enabled = files.root != null
+            if (ok) done()
             Toast.makeText(context, if (ok) t("Dossier prêt", "Folder ready") else
                 t("Impossible de créer les dossiers", "Cannot create folders"), Toast.LENGTH_SHORT).show()
         }
     }
-    Text("Mochi Emulator", style = MaterialTheme.typography.titleMedium)
-    Text(t("Choisis un dossier parent pour créer ROMs, Saves et Captures dans Mochi Emulator. Lance l’import depuis la bibliothèque après avoir ajouté des ROM.",
+    if (!introductory) Text("Mochi Emulator", style = MaterialTheme.typography.titleMedium)
+    if (!introductory) Text(t("Choisis un dossier parent pour créer ROMs, Saves et Captures dans Mochi Emulator. Lance l’import depuis la bibliothèque après avoir ajouté des ROM.",
         "Select a parent folder for Mochi Emulator/ROMs, Saves and Captures. Scan from the library after adding games."))
-    OutlinedButton(enabled = !busy, onClick = { picker.launch(null) }) {
-        Text(if (enabled) t("Changer de dossier", "Change folder") else t("Créer les dossiers", "Set up folders"))
+    if (introductory) Text(t("Choisis Documents pour créer Mochi Emulator et copier tes sauvegardes.",
+        "Choose Documents to create Mochi Emulator and back up your saves."), style = MaterialTheme.typography.bodySmall)
+    androidx.compose.foundation.layout.Row {
+        OutlinedButton(enabled = !busy, onClick = { picker.launch(null) }) {
+            Text(if (enabled) t("Changer de dossier", "Change folder") else t("Créer les dossiers", "Set up folders"))
+        }
+        if (introductory) TextButton(onClick = done) { Text(t("Plus tard", "Later")) }
     }
 }

@@ -27,11 +27,12 @@ import java.util.concurrent.atomic.AtomicIntegerArray
 import java.util.concurrent.atomic.AtomicReferenceArray
 import java.util.concurrent.locks.LockSupport
 
-internal enum class Event { PREVIEW_ERROR, EXPORTED, IMPORTED, CAPTURED, CHEATS, CHEATS_BLOCKED, WFC_BLOCKED, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
+internal enum class Event { DELETED, PREVIEW_ERROR, EXPORTED, IMPORTED, CAPTURED, CHEATS, CHEATS_BLOCKED, WFC_BLOCKED, DISCONNECTED, STARTED, ERROR, AUDIO_ERROR, SAVED, RESTORED, SAVE_ERROR, NO_STATE }
 internal sealed interface Command {
     data class Screenshot(val uri: Uri? = null) : Command
     data class Export(val uri: Uri?) : Command
     data class Import(val uri: Uri) : Command
+    data class DeleteSlot(val number: Int) : Command
     data object ResumeAuto : Command
     data class Slot(val number: Int, val restore: Boolean) : Command
     data class SetCheats(val codes: List<String>) : Command
@@ -194,7 +195,11 @@ internal class Playback(
         if (imported) return
         try {
             write(ram, battery())
-            if (ram2 != null) write(ram2, gb?.nativePeerSave())
+            files.mirror(game, ram)
+            if (ram2 != null && peer != null) {
+                write(ram2, gb?.nativePeerSave())
+                files.mirror(peer, ram2)
+            }
         } catch (_: IOException) { signal(Event.SAVE_ERROR) }
     }
 
@@ -219,6 +224,7 @@ internal class Playback(
                     // An external save has no verifiable cheat history.
                     if (ds) cheatPolicy.authorizeCheats(true, true)
                     write(ram, data)
+                    files.mirror(game, ram)
                     imported = true
                     signal(Event.IMPORTED)
                 }
@@ -251,6 +257,16 @@ internal class Playback(
                     cheatText = validated.joinToString("\n")
                     signal(Event.CHEATS)
                 }
+                is Command.DeleteSlot -> {
+                    check(offline)
+                    val target = slot(next.number)
+                    val png = File(target.path + ".png")
+                    check(target.isFile && target.delete())
+                    files.mirror(game, target, remove = true)
+                    files.mirror(game, png, remove = true)
+                    check(!png.exists() || png.delete())
+                    signal(Event.DELETED)
+                }
                 Command.ResumeAuto -> if (offline) restoreState(autoFile) else signal(Event.SAVE_ERROR)
                 is Command.Slot -> {
                     if (!offline) { signal(Event.SAVE_ERROR); return }
@@ -267,11 +283,14 @@ internal class Playback(
         if (bytes == null || bytes.isEmpty()) signal(Event.SAVE_ERROR)
         else {
             write(target, bytes)
+            files.mirror(game, target)
             // The first framebuffer is the upper DS screen. Keep the two screens separate.
             try {
                 val png = java.io.ByteArrayOutputStream()
                 if (upper.compress(Bitmap.CompressFormat.PNG, 100, png)) {
-                    write(File(target.path + ".png"), png.toByteArray())
+                    val image = File(target.path + ".png")
+                    write(image, png.toByteArray())
+                    files.mirror(game, image)
                 }
             } catch (_: IOException) {
                 signal(Event.PREVIEW_ERROR)
