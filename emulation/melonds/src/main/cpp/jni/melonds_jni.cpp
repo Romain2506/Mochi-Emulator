@@ -1,3 +1,4 @@
+#include <algorithm>
 /**
  * melonDS JNI Wrapper for Mochi Emulator
  * Provides Java/Kotlin interface to melonDS Nintendo DS core
@@ -791,6 +792,27 @@ namespace Platform {
     extern std::string wifiDirectory;
     extern uint32_t wifiIdentity;
     void enableWifi(bool online);
+    extern std::string firmwareName, firmwareMessage;
+    extern int firmwareMonth, firmwareDay, firmwareColor, firmwareLanguage;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_mochi_emulator_emulation_melonds_MelondsCore_nativeProfile(
+    JNIEnv* env, jobject, jbyteArray name, jbyteArray message, jint month, jint day, jint color, jint language) {
+    auto read = [env](jbyteArray field, int limit) {
+        if (!field) return std::string{};
+        const int length = env->GetArrayLength(field);
+        if (length > limit) return std::string{};
+        std::string value(length, '\0');
+        env->GetByteArrayRegion(field, 0, length, reinterpret_cast<jbyte*>(value.data()));
+        return value;
+    };
+    Platform::firmwareName = read(name, 40);
+    Platform::firmwareMessage = read(message, 104);
+    Platform::firmwareMonth = std::clamp<int>(month, 1, 12);
+    Platform::firmwareDay = std::clamp<int>(day, 1, 31);
+    Platform::firmwareColor = std::clamp<int>(color, 0, 15);
+    Platform::firmwareLanguage = std::clamp<int>(language, 0, 5);
 }
 
 extern "C" JNIEXPORT void JNICALL

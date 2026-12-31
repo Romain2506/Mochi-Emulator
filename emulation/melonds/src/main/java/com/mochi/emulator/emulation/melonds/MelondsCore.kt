@@ -47,6 +47,7 @@ class MelondsCore(
     }
 
     // Native method declarations (must match JNI function names in melonds_jni.cpp)
+    external fun nativeProfile(name: ByteArray, message: ByteArray, month: Int, day: Int, color: Int, language: Int): Unit
     external fun nativeWifi(online: Boolean, folder: String, identity: Int): Unit
     external fun nativeInitialize(assetManager: android.content.res.AssetManager, biosPath: String, firmwarePath: String): Boolean
     external fun nativeLoadGame(path: String): Boolean

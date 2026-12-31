@@ -8,10 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.mochi.emulator.designsystem.theme.MochiTheme
 import com.mochi.emulator.designsystem.theme.ThemeMode
@@ -47,13 +50,17 @@ private fun Mochi(library: RomLibrary) {
     val prefs = library.prefs
     var french by remember { mutableStateOf(prefs.getBoolean("fr", true)) }
     val t = remember(french) { Labels(french) }
-    var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
+    var theme by remember { mutableStateOf(mochiModes.firstOrNull { it.name == prefs.getString("theme", null) }
+        ?: if (prefs.getBoolean("dark", true)) ThemeMode.DARK else ThemeMode.LIGHT) }
+    var accent by remember { mutableIntStateOf(prefs.getInt("accent", 0).coerceIn(mochiAccents.indices)) }
+    var tab by rememberSaveable { mutableStateOf(MochiTab.HOME) }
+    var catalogue by rememberSaveable { mutableStateOf(false) }
+    var catalogueWifi by remember { mutableStateOf(prefs.getBoolean("catalogWifi", true)) }
     var volume by remember { mutableFloatStateOf(prefs.getFloat("volume", .7f)) }
     var haptics by remember { mutableStateOf(prefs.getBoolean("vibrate", true)) }
     var multiplayer by remember { mutableStateOf(prefs.getBoolean("multiplayer", true)) }
     var wfc by remember { mutableStateOf(prefs.getBoolean("wfc", false)) }
     var stats by remember { mutableStateOf(prefs.getBoolean("fps", false)) }
-    var settings by rememberSaveable { mutableStateOf(false) }
     var games by remember { mutableStateOf(emptyList<Cartridge>()) }
     var change by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
@@ -73,8 +80,8 @@ private fun Mochi(library: RomLibrary) {
 
     var autoCovers by remember { mutableStateOf(prefs.getBoolean("autoCovers", true)) }
     val attempted = remember { mutableSetOf<String>() }
-    LaunchedEffect(change, autoCovers, active, busy, settings, games.map { it.id }) {
-        if (!autoCovers || busy || active != null || settings) return@LaunchedEffect
+    LaunchedEffect(change, autoCovers, active, busy, tab, games.map { it.id }) {
+        if (!autoCovers || busy || active != null || tab == MochiTab.SETTINGS) return@LaunchedEffect
         val search = CoverSearch(library.context)
         val unavailable = mutableSetOf<String>()
         for (game in games) {
@@ -159,9 +166,18 @@ private fun Mochi(library: RomLibrary) {
     }
     fun leave() { active = null; cable = null; change++ }
 
-    MochiTheme(darkTheme = dark, themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
+    MochiTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), themeMode = theme, accentColor = mochiAccents[accent]) {
+        val appearance: @Composable () -> Unit = {
+            AppearanceOptions(t, theme, accent, onMode = {
+                theme = it
+                prefs.edit().putString("theme", it.name).apply()
+            }, onAccent = {
+                accent = it
+                prefs.edit().putInt("accent", it).apply()
+            })
+        }
         val showSettings: @Composable (() -> Unit) -> Unit = { leaveSettings ->
-                        SettingsPage(t, volume, dark, haptics, stats, wfc, multiplayer,
+                        SettingsPage(t, volume, haptics, stats, wfc, multiplayer, games, appearance,
                             onMultiplayer = { multiplayer = it; prefs.edit().putBoolean("multiplayer", it).apply() },
                             onWifi = { wfc = it; prefs.edit().putBoolean("wfc", it).apply() },
                             onBack = leaveSettings,
@@ -172,7 +188,6 @@ private fun Mochi(library: RomLibrary) {
                                 attempted.clear()
                                 prefs.edit().putBoolean("autoCovers", it).apply()
                             },
-                            onDark = { dark = it; prefs.edit().putBoolean("dark", it).apply() },
                             onVibrate = { haptics = it; prefs.edit().putBoolean("vibrate", it).apply() },
                             onStats = { stats = it; prefs.edit().putBoolean("fps", it).apply() })
         }
@@ -189,12 +204,29 @@ private fun Mochi(library: RomLibrary) {
                             onFailure = { leave(); failed = true },
                             onExit = { leave() }, settings = showSettings)
                     }
-                    settings -> {
-                        BackHandler { settings = false }
-                        showSettings { settings = false }
-                    }
-                    else -> LibraryPage(t, games, busy, snackbar,
-                        onSettings = { settings = true },
+                    else -> MochiNavigation(t, tab, { tab = it }) {
+                        when (tab) {
+                            MochiTab.HOME -> {
+                                var greeting by remember { mutableStateOf(DsProfile.read(prefs).name) }
+                                DisposableEffect(prefs) {
+                                    val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                                        if (key == "ds-name") greeting = DsProfile.read(prefs).name
+                                    }
+                                    prefs.registerOnSharedPreferenceChangeListener(listener)
+                                    onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+                                }
+                                MochiHome(t, games, greeting, { tab = MochiTab.GAMES }, { catalogue = true }) { launch(it, null) }
+                                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) { SnackbarHost(snackbar) }
+                            }
+                            MochiTab.THEMES -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(t("Thèmes", "Themes"), style = MaterialTheme.typography.headlineLarge)
+                                appearance()
+                            }
+                            MochiTab.SETTINGS -> showSettings { tab = MochiTab.HOME }
+                            MochiTab.GAMES -> LibraryPage(t, games, busy, snackbar,
+                        onSettings = { tab = MochiTab.SETTINGS },
+                        onCatalogue = { catalogue = true },
                         onFolder = { folderPicker.launch(null) },
                         onScan = if (prefs.contains("mochiTree")) ({ importTask {
                             val result = library.importFolder(MochiFiles(library.context).roms())
@@ -206,6 +238,23 @@ private fun Mochi(library: RomLibrary) {
                         onFavorite = { prefs.edit().putBoolean("star-" + it.id, !it.favorite).apply(); change++ },
                         onPlay = { launch(it, null) },
                         onLink = { if (multiplayer) { remote = false; pairing = true } })
+                        }
+                    }
+                }
+                val installedHomebrew = games.firstOrNull { it.id == homebrewSha256 }
+                if (catalogue && session == null) CatalogueDialog(t, busy, installedHomebrew != null, catalogueWifi, {
+                    catalogueWifi = it
+                    prefs.edit().putBoolean("catalogWifi", it).apply()
+                }, { catalogue = false }) {
+                    catalogue = false
+                    tab = MochiTab.GAMES
+                    if (installedHomebrew != null) launch(installedHomebrew, null) else importTask {
+                        runCatching { library.downloadHomebrew(catalogueWifi) }.fold(
+                            { t("2048 est dans tes jeux.", "2048 is in your library.") },
+                            { t("Téléchargement impossible. Vérifie le réseau, le filtre Wi-Fi et l’espace libre.",
+                                "Download failed. Check your connection, Wi-Fi setting and available storage.") }
+                        )
+                    }
                 }
                 coverGame?.let { game ->
                     var query by remember(game.id) { mutableStateOf(game.title) }

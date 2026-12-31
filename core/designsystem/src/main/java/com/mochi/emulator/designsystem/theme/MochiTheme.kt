@@ -195,14 +195,29 @@ fun MochiTheme(
     accentColor: Int? = null,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
+    val baseScheme = when {
         themeMode == ThemeMode.LIGHT -> LightColorPalette
         themeMode == ThemeMode.DARK -> DarkColorPalette
         themeMode == ThemeMode.AMOLED -> AmoledColorPalette
         else -> if (darkTheme) DarkColorPalette else LightColorPalette
     }
 
-    val customColors = remember {
+    val darkPalette = themeMode == ThemeMode.AMOLED || themeMode == ThemeMode.DARK ||
+        themeMode == ThemeMode.SYSTEM && darkTheme
+    val accent = accentColor?.let { Color(it) }
+    val colorScheme = if (accent == null) baseScheme else {
+        val ink = Color(0xff21162b)
+        baseScheme.copy(
+            primary = if (darkPalette) accent else ink,
+            onPrimary = if (darkPalette) ink else Color.White,
+            primaryContainer = accent,
+            onPrimaryContainer = ink,
+            secondaryContainer = if (darkPalette) baseScheme.surfaceContainerHigh else accent.copy(alpha = 1f),
+            onSecondaryContainer = if (darkPalette) baseScheme.onSurface else ink
+        )
+    }
+
+    val customColors = remember(colorScheme) {
         MochiColors(
             primary = colorScheme.primary,
             primaryContainer = colorScheme.primaryContainer,

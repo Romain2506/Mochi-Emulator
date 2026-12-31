@@ -45,10 +45,10 @@ internal class SettingsBackup(private val context: Context) : SharedPreferences.
     private fun isSetting(key: String) = key in globals || prefixes.any(key::startsWith)
 
     private companion object {
-        val globals = setOf("fr", "dark", "volume", "vibrate", "fps", "wfc", "multiplayer", "autoCovers")
+        val globals = setOf("fr", "dark", "volume", "vibrate", "fps", "wfc", "multiplayer", "autoCovers", "theme", "accent", "catalogWifi", "gamesList")
         val prefixes = listOf("padSize-", "padOpacity-", "screenY-", "padY-", "screenScale-", "load-",
             "shortcutSize-", "shortcutOrder-", "hidden-", "bottomRow-", "swap-", "peach-", "fast-",
             "capture-", "save-", "pause-", "combo-", "feedback-", "layout-", "use-", "online-",
-            "autosave-", "slot-", "codes-")
+            "autosave-", "slot-", "codes-", "ds-")
     }
 }

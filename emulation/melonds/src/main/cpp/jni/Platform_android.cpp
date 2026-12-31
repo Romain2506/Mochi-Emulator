@@ -25,6 +25,12 @@ std::vector<u8> cartridgeSave;
 extern std::string wifiDirectory;
 int stateFd = -1;
 extern uint32_t wifiIdentity;
+std::string firmwareName;
+std::string firmwareMessage;
+int firmwareMonth = 1;
+int firmwareDay = 1;
+int firmwareColor = 0;
+int firmwareLanguage = 1;
 
 void Init(int argc, char** argv) {
     (void)argc; (void)argv;
@@ -48,8 +54,13 @@ std::string InstanceFileSuffix() {
 }
 
 int GetConfigInt(ConfigEntry entry) {
-    (void)entry;
-    return 0;
+    switch (entry) {
+        case Firm_BirthdayMonth: return firmwareMonth;
+        case Firm_BirthdayDay: return firmwareDay;
+        case Firm_Color: return firmwareColor;
+        case Firm_Language: return firmwareLanguage;
+        default: return 0;
+    }
 }
 
 bool GetConfigBool(ConfigEntry entry) {
@@ -58,7 +69,8 @@ bool GetConfigBool(ConfigEntry entry) {
 }
 
 std::string GetConfigString(ConfigEntry entry) {
-    (void)entry;
+    if (entry == Firm_Username) return firmwareName;
+    if (entry == Firm_Message) return firmwareMessage;
     return "";
 }
 

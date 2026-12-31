@@ -113,6 +113,14 @@ Hors ligne en solo, la sauvegarde rapide utilise quatre emplacements par jeu. La
 
 Le mode DS utilise un interpréteur optimisé et le moteur 3D logiciel sur un fil séparé. Pour comparer les performances, activer les FPS et utiliser la même scène, le même appareil, la même orientation et la vitesse normale.
 
+## Accueil, bibliothèque et profil DS
+
+Accueil, Jeux, Thèmes et Paramètres se partagent la navigation. Sur une fenêtre large, la navigation passe sur le côté. Les jeux se filtrent par console et s’affichent en liste ou en grille. Les thèmes clair, sombre, système et OLED disposent d’accents réglables.
+
+Le catalogue propose 2048 pour Game Boy depuis le lien de son auteur. Le téléchargement direct est limité à cette version de 32 Kio et contrôlé par empreinte SHA-256 et par validation de l’en-tête. Le choix Wi-Fi uniquement s’applique au téléchargement. L’import de fichiers et dossiers reste disponible depuis Jeux.
+
+Paramètres → Profil Nintendo DS modifie le pseudo, la date d’anniversaire, la couleur, la langue et le message du firmware généré par melonDS à la prochaine ouverture d’un jeu. Codes de triche permet de gérer les groupes par ROM. Leur activation reste dans le menu en jeu.
+
 ## Commandes, stockage et réseau
 
 - En portrait solo, régler la taille de l’écran et les hauteurs de l’image et des commandes. La position des touches se règle dans l’espace restant. La rangée Start et Select peut passer en bas avec L et R. Les FPS comptent les présentations de l’écran principal même en ×2.

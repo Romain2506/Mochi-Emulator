@@ -83,6 +83,8 @@ internal class RomLibrary(internal val context: Context) {
         }
     }
 
+    fun importAuthorRelease(name: String, input: InputStream) = copy(name, input)
+
     private fun copy(name: String, input: InputStream): String {
         val type = name.substringAfterLast('.', "").lowercase()
         val limit = RomFormat.limits.getValue(type) * 1048576L

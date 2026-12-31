@@ -146,6 +146,9 @@ internal class Playback(
                 val online = cheatPolicy.allowsWfc(wfcRequested)
                 if (wfcRequested && !online) signal(Event.WFC_BLOCKED)
                 core.nativeWifi(online, context.noBackupFilesDir.path, identity)
+                val profile = DsProfile.read(prefs)
+                core.nativeProfile(profile.name.toByteArray(Charsets.UTF_8), profile.message.toByteArray(Charsets.UTF_8),
+                    profile.month, profile.day, profile.color, profile.language)
                 check(core.nativeInitialize(assets, "", ""))
                 check(core.nativeLoadGame(game.file.absolutePath))
                 read(ram)?.let { check(core.nativeLoadRam(it)) }

@@ -129,6 +129,22 @@ internal class MochiFiles(private val context: Context) {
         }
     }
 
+    fun captures(): List<Pair<Uri, String>> {
+        val folder = directory(requireNotNull(root), "Captures")
+        val children = Docs.buildChildDocumentsUriUsingTree(folder, Docs.getDocumentId(folder))
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_LAST_MODIFIED)
+        return requireNotNull(resolver.query(children, columns, null, null, null)).use { cursor ->
+            buildList {
+                var visited = 0
+                while (cursor.moveToNext() && visited++ < 2500) {
+                    val name = cursor.getString(1) ?: continue
+                    if (!name.endsWith(".png", true)) continue
+                    add(Triple(Docs.buildDocumentUriUsingTree(folder, cursor.getString(0)), name, cursor.getLong(2)))
+                }
+            }.sortedByDescending { it.third }.take(50).map { it.first to it.second }
+        }
+    }
+
     fun roms() = directory(requireNotNull(root), "ROMs")
 
     fun create(game: Cartridge, screenshot: Boolean): Uri {

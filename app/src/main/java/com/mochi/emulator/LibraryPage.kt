@@ -42,7 +42,7 @@ private fun Action(icon: ImageVector, label: String, click: () -> Unit) {
 
 @Composable
 internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snackbar: SnackbarHostState,
-    onSettings: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
+    onSettings: () -> Unit, onCatalogue: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
     onFolder: () -> Unit, onScan: (() -> Unit)?, onCover: (Cartridge) -> Unit,
     onPlay: (Cartridge) -> Unit, onLink: () -> Unit) {
     val prefs = RomLibrary(LocalContext.current.applicationContext).prefs
@@ -55,6 +55,7 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
         confirmButton = {
             Column {
                 if (onScan != null) TextButton(onClick = { folderInfo = false; onScan() }) { Text("Mochi Emulator / ROMs") }
+                TextButton(onClick = { folderInfo = false; onCatalogue() }) { Text(t("Catalogue", "Catalogue")) }
                 TextButton(onClick = { folderInfo = false; onFolder() }) { Text(t("Choisir", "Choose")) }
             }
         },
@@ -62,10 +63,12 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
     var multi by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var listMode by rememberSaveable { mutableStateOf(prefs.getBoolean("gamesList", false)) }
+    var console by rememberSaveable { mutableStateOf("") }
     var favorites by rememberSaveable { mutableStateOf(false) }
-    val visible = remember(games, query, favorites) {
+    val visible = remember(games, query, favorites, console, multi) {
         val q = query.trim()
-        games.filter { (!favorites || it.favorite) &&
+        games.filter { (multi || console.isEmpty() || it.type == console) && (!favorites || it.favorite) &&
             (it.title.contains(q, true) || it.type.contains(q, true)) }
     }
     fun closeSearch() { searching = false; query = "" }
@@ -141,8 +144,37 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     FilterChip(favorites && !multi, { multi = false; favorites = true }, { Text(t("Favoris", "Favorites")) })
                     FilterChip(multi, { multi = true; favorites = false }, { Text(t("Multijoueur", "Multiplayer")) })
                 }
+                if (!multi) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("gb", "gbc", "gba", "nds").forEach { type ->
+                        FilterChip(console == type, { console = if (console == type) "" else type },
+                            label = { Text(type.uppercase()) })
+                    }
+                }
+                if (!multi && visible.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("Tes jeux", "Your games"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    IconButton(onClick = {
+                        listMode = !listMode
+                        prefs.edit().putBoolean("gamesList", listMode).apply()
+                    }) { Icon(if (listMode) Icons.Default.GridView else Icons.Default.ViewList,
+                        if (listMode) t("Afficher en grille", "Show grid") else t("Afficher en liste", "Show list")) }
+                }
                 if (multi) MultiplayerTab(t, visible, onLink, onPlay)
                 else if (visible.isEmpty()) Text(t("Aucun jeu trouvé", "No games found"), Modifier.padding(vertical = 24.dp))
+                else if (listMode) LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
+                    items(visible, key = { it.id }) { game ->
+                        Card(onClick = { onPlay(game) }, Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                            ListItem(headlineContent = { Text(game.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                supportingContent = { Text(game.type.uppercase()) },
+                                leadingContent = {
+                                    if (game.cover != null) AsyncImage(game.cover, null, Modifier.size(44.dp))
+                                    else Icon(Icons.Default.SportsEsports, null)
+                                },
+                                trailingContent = { IconButton({ onFavorite(game) }) {
+                                    Icon(if (game.favorite) Icons.Default.Star else Icons.Default.StarBorder, t("Favori", "Favourite"))
+                                } })
+                        }
+                    }
+                }
                 else LazyVerticalGrid(GridCells.Adaptive(148.dp), modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp)) {
@@ -217,44 +249,88 @@ internal fun PairDialog(t: Labels, choices: List<Cartridge>, first: Cartridge?,
 }
 
 @Composable
-internal fun SettingsPage(t: Labels, volume: Float, dark: Boolean, haptics: Boolean, stats: Boolean, wfc: Boolean, multiplayer: Boolean,
+internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boolean, wfc: Boolean, multiplayer: Boolean,
+    games: List<Cartridge>, appearance: @Composable () -> Unit,
     onMultiplayer: (Boolean) -> Unit,
     autoCovers: Boolean, onCovers: (Boolean) -> Unit,
     onWifi: (Boolean) -> Unit,
     onBack: () -> Unit, onLanguage: (Boolean) -> Unit, onVolume: (Float) -> Unit,
-    onDark: (Boolean) -> Unit, onVibrate: (Boolean) -> Unit, onStats: (Boolean) -> Unit) {
+    onVibrate: (Boolean) -> Unit, onStats: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { RomLibrary(context.applicationContext).prefs }
+    var page by rememberSaveable { mutableIntStateOf(-1) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val sections = listOf(
+        t("Général", "General") to Icons.Default.Tune,
+        t("Apparence", "Appearance") to Icons.Default.Palette,
+        t("Multijoueur", "Multiplayer") to Icons.Default.Groups,
+        t("Profil Nintendo DS", "Nintendo DS profile") to Icons.Default.Badge,
+        t("Stockage", "Storage") to Icons.Default.Folder,
+        t("Codes de triche", "Cheat codes") to Icons.Default.Code,
+        t("À propos", "About") to Icons.Default.Info
+    )
+    BackHandler(page >= 0) { page = -1 }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Action(Icons.AutoMirrored.Filled.ArrowBack, t.back, onBack)
-            Text(t.settings, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Action(Icons.AutoMirrored.Filled.ArrowBack, t.back) { if (page >= 0) page = -1 else onBack() }
+            Text(sections.getOrNull(page)?.first ?: t.settings, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
-        Text(t("Langue", "Language"), fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilterChip(t.french, { onLanguage(true) }, { Text("Français") })
-            FilterChip(!t.french, { onLanguage(false) }, { Text("English") })
+        when (page) {
+            -1 -> {
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(t.search) }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                sections.forEachIndexed { index, (label, icon) ->
+                    if (label.contains(query.trim(), ignoreCase = true)) FilledTonalButton(
+                        { page = index }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large
+                    ) {
+                        Icon(icon, null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(label, Modifier.weight(1f))
+                        Icon(Icons.Default.ChevronRight, null)
+                    }
+                }
+            }
+            0 -> {
+                Text(t("Langue", "Language"), fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilterChip(t.french, { onLanguage(true) }, { Text("Français") })
+                    FilterChip(!t.french, { onLanguage(false) }, { Text("English") })
+                }
+                Text(t.sound + " · " + (volume * 100).toInt() + " %")
+                Slider(volume, onVolume)
+                Preference(t("Vibrations des touches", "Touch feedback"), haptics, onVibrate)
+                Preference(t("Afficher les FPS", "Show FPS"), stats, onStats)
+            }
+            1 -> appearance()
+            2 -> {
+                Preference(t("Autoriser le multijoueur", "Allow multiplayer"), multiplayer, onMultiplayer)
+                Text(t("Autorise les réglages par ROM.", "Allows per-ROM multiplayer settings."))
+                if (multiplayer) Preference("Nintendo DS · Wiimmfi (Kaeru WFC)", wfc, onWifi)
+                Text(t("Expérimental. Active Internet pour les jeux DS au prochain lancement. Le service tiers reçoit ton adresse IP et les données de connexion du jeu. Utilise uniquement des ROM de confiance.",
+                    "Experimental. Enables Internet for DS games on next launch. The third party receives your IP address and game connection data. Only use trusted ROMs."))
+                if (multiplayer && wfc) Text(t("Dans le jeu, ouvre les paramètres WFC et choisis le point d'accès melonDS avec DNS automatique. Si nécessaire, utilise 178.62.43.212. Puis rejoins tes amis depuis le jeu.",
+                    "In the game, choose the melonDS access point in WFC settings with automatic DNS. Use 178.62.43.212 if needed. Then join friends in-game."))
+            }
+            3 -> ProfileEditor(t, prefs)
+            4 -> {
+                Preference(t("Jaquettes automatiques", "Automatic covers"), autoCovers, onCovers)
+                Text(t("Mochi cherche les jaquettes manquantes sur Libretro. Les noms sont comparés sur le téléphone. Aucune ROM n’est envoyée.",
+                    "Mochi fetches missing covers from Libretro. Titles are matched locally. No ROMs are uploaded."))
+                StorageSettings(t)
+                Text(t("Les jeux et sauvegardes sont privés et locaux. Désinstaller Mochi efface ces copies.",
+                    "Games and saves are private and local. Uninstalling Mochi removes these copies."),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            5 -> CheatSettings(t, games, prefs)
+            6 -> {
+                val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+                Text("Mochi ${version.orEmpty()}")
+                Text(t("Émulation GB, GBC, GBA et Nintendo DS.", "GB, GBC, GBA and Nintendo DS emulation."))
+                TextButton({ context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://github.com/Romain2506/Mochi-Emulator"))) }) { Text("GitHub") }
+            }
         }
-        HorizontalDivider()
-        Text(t.sound + " · " + (volume * 100).toInt() + " %")
-        Slider(volume, onVolume)
-        Preference(t("Vibrations des touches", "Touch feedback"), haptics, onVibrate)
-        Preference(t("Afficher les FPS", "Show FPS"), stats, onStats)
-        Preference(t("Thème sombre", "Dark theme"), dark, onDark)
-        HorizontalDivider()
-        Preference(t("Autoriser le multijoueur", "Allow multiplayer"), multiplayer, onMultiplayer)
-        Text(t("Autorise les réglages par ROM.", "Allows per-ROM multiplayer settings."))
-        if (multiplayer) Preference("Nintendo DS · Wiimmfi (Kaeru WFC)", wfc, onWifi)
-        Text(t("Expérimental. Active Internet pour les jeux DS au prochain lancement. Le service tiers reçoit ton adresse IP et les données de connexion du jeu. Utilise uniquement des ROM de confiance.",
-            "Experimental. Enables Internet for DS games on next launch. The third party receives your IP address and game connection data. Only use trusted ROMs."))
-        if (multiplayer && wfc) Text(t("Dans le jeu, ouvre les paramètres WFC et choisis le point d'accès melonDS avec DNS automatique. Si nécessaire, utilise 178.62.43.212. Puis rejoins tes amis depuis le jeu.",
-            "In the game, choose the melonDS access point in WFC settings with automatic DNS. Use 178.62.43.212 if needed. Then join friends in-game."))
-        Preference(t("Jaquettes automatiques", "Automatic covers"), autoCovers, onCovers)
-        Text(t("Mochi cherche les jaquettes manquantes sur Libretro. Les noms sont comparés sur le téléphone. Aucune ROM n’est envoyée.",
-            "Mochi fetches missing covers from Libretro. Titles are matched locally. No ROMs are uploaded."))
-        StorageSettings(t)
-        Text(t("Les jeux et sauvegardes sont privés et locaux. Désinstaller Mochi efface ces copies.",
-            "Games and saves are private and local. Uninstalling Mochi removes these copies."),
-            style = MaterialTheme.typography.bodySmall)
     }
 }
 
