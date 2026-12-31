@@ -239,8 +239,9 @@ class CartridgeTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithText("Catalogue").performScrollTo().performClick()
                 ui.onNode(hasSetTextAction()).performTextInput("2048")
-                ui.waitUntil(10000) { ui.onAllNodesWithText("2048").fetchSemanticsNodes().isNotEmpty() }
-                ui.onNodeWithText("2048").performClick()
+                val result = hasText("2048") and hasClickAction() and !hasSetTextAction()
+                ui.waitUntil(10000) { ui.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+                ui.onNode(result).assertIsDisplayed().performClick()
                 ui.onNodeWithText("Télécharger").assertExists()
                 ui.onNodeWithText("Ma note", substring = true).assertExists()
                 ui.onNodeWithContentDescription("Retour").performClick()
