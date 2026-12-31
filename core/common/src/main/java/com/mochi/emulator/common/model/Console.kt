@@ -186,8 +186,8 @@ fun ConsoleType.defaultExtensions(): List<String> = when (this) {
 }
 
 fun ConsoleType.defaultCoreId(): String = when (this) {
-    ConsoleType.GAME_BOY -> "gambatte"
-    ConsoleType.GAME_BOY_COLOR -> "gambatte"
+    ConsoleType.GAME_BOY -> "mgba"
+    ConsoleType.GAME_BOY_COLOR -> "mgba"
     ConsoleType.GAME_BOY_ADVANCE -> "mgba"
     ConsoleType.NINTENDO_DS -> "melonds"
 }

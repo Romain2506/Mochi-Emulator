@@ -50,7 +50,6 @@ jobs:
         with:
           key: mochi-sources-v1-${{ hashFiles('download_cores.sh') }}
           path: |
-            emulation/gambatte/src/main/cpp/gambatte
             emulation/mgba/src/main/cpp/mgba
             emulation/melonds/src/main/cpp/melonds
             emulation/melonds/src/main/cpp/net/libslirp
@@ -63,7 +62,6 @@ jobs:
         with:
           key: ${{ steps.cores.outputs.cache-primary-key }}
           path: |
-            emulation/gambatte/src/main/cpp/gambatte
             emulation/mgba/src/main/cpp/mgba
             emulation/melonds/src/main/cpp/melonds
             emulation/melonds/src/main/cpp/net/libslirp
@@ -238,7 +236,7 @@ jobs:
           unset PASSWORD
           unzip -Z1 "$out" > "$RUNNER_TEMP/entries"
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            for engine in gambatte mgba melonds; do
+            for engine in mgba melonds; do
               grep -Fxq "lib/$abi/lib$engine-jni.so" "$RUNNER_TEMP/entries" || {
                 echo "::error::Missing $engine for $abi"; exit 1;
               }

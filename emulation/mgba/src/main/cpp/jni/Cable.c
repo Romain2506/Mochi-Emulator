@@ -102,3 +102,92 @@ void endCableFrame(void) {
     linkState.env = NULL;
     linkState.cable = NULL;
 }
+
+// GB serial is byte-oriented. mGBA clocks the internal master itself.
+// For a waiting external-clock partner, schedule the same eight bits.
+#include <mgba/gb/interface.h>
+#include <mgba/internal/gb/gb.h>
+#include <mgba/internal/gb/io.h>
+#include <mgba/internal/gb/sio.h>
+
+struct PocketPort {
+    struct GBSIODriver driver;
+    struct PocketPort* peer;
+    JNIEnv* env;
+    jobject cable;
+    jmethodID send, reply;
+    bool waiting;
+};
+static struct PocketPort ports[2];
+
+static void receiveByte(struct PocketPort* port, uint8_t value) {
+    struct GBSIO* sio = port->driver.p;
+    port->waiting = false;
+    sio->pendingSB = value;
+    sio->remainingBits = 8;
+    mTimingDeschedule(&sio->p->timing, &sio->event);
+    mTimingSchedule(&sio->p->timing, &sio->event, sio->period * (2 - sio->p->doubleSpeed));
+}
+
+static void pocketData(struct GBSIODriver* driver, uint8_t value) {
+    (void)driver;
+    (void)value;
+}
+
+static uint8_t pocketControl(struct GBSIODriver* driver, uint8_t value) {
+    struct PocketPort* port = (struct PocketPort*)driver;
+    port->waiting = (value & 0x81) == 0x80;
+    if ((value & 0x81) != 0x81) return value;
+    uint8_t out = driver->p->p->memory.io[GB_REG_SB];
+    if (port->peer && port->peer->waiting) {
+        driver->p->pendingSB = port->peer->driver.p->p->memory.io[GB_REG_SB];
+        receiveByte(port->peer, out);
+    } else if (port->cable) {
+        JNIEnv* env = port->env;
+        jint in = (*env)->CallIntMethod(env, port->cable, port->send, (jint)out);
+        if (!(*env)->ExceptionCheck(env) && in >= 0) driver->p->pendingSB = (uint8_t)in;
+    }
+    return value;
+}
+
+static void installPort(struct mCore* core, struct PocketPort* port) {
+    struct GB* gb = core->board;
+    if (gb->sio.driver == &port->driver) return;
+    *port = (struct PocketPort){0};
+    port->driver.writeSB = pocketData;
+    port->driver.writeSC = pocketControl;
+    GBSIOSetDriver(&gb->sio, &port->driver);
+}
+
+void pairPorts(struct mCore* a, struct mCore* b) {
+    installPort(a, ports);
+    installPort(b, ports + 1);
+    ports[0].peer = ports + 1;
+    ports[1].peer = ports;
+}
+
+bool pocketFrame(struct mCore* core, JNIEnv* env, jobject cable) {
+    installPort(core, ports);
+    struct PocketPort* port = ports;
+    if (!port->send || !port->reply) {
+        jclass cls = (*env)->GetObjectClass(env, cable);
+        port->send = (*env)->GetMethodID(env, cls, "exchange", "(I)I");
+        if (!port->send) return false;
+        port->reply = (*env)->GetMethodID(env, cls, "answer", "(I)I");
+        if (!port->reply) return false;
+    }
+    if (port->waiting) {
+        jint out = port->driver.p->p->memory.io[GB_REG_SB];
+        jint in = (*env)->CallIntMethod(env, cable, port->reply, out);
+        if ((*env)->ExceptionCheck(env)) return false;
+        if (in >= 0) receiveByte(port, (uint8_t)in);
+    }
+    port->env = env;
+    port->cable = cable;
+    return true;
+}
+
+void finishPocketFrame(void) {
+    ports[0].env = NULL;
+    ports[0].cable = NULL;
+}

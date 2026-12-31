@@ -6,7 +6,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import com.mochi.emulator.emulation.gambatte.GambatteCore
+
 import com.mochi.emulator.emulation.mgba.MgbaCore
 import org.junit.Assert.*
 import org.junit.Rule
@@ -83,15 +83,15 @@ class CartridgeTest {
     }
 
     @Test fun videoSoundButtonsAndCable() {
-        val core = GambatteCore(context)
+        val core = MgbaCore(context)
         fun advance(keys: Int): Short {
-            repeat(8) { assertTrue(core.nativeStep(screen, audio, keys, 0) > 0) }
+            repeat(8) { assertTrue(core.nativeStep(screen, audio, keys) > 0) }
             return screen.getShort(23040)
         }
         var pressed: Short
         try {
             assertTrue(core.nativeInitialize(context.assets))
-            assertTrue(core.nativeLoadGameFromBytes(cartridge(), "Probe.gb"))
+            assertTrue(core.nativeLoadGameFromBytes(cartridge(), "Probe.gb", MgbaCore.CONSOLE_GB))
             core.nativeStart()
             val idle = advance(0)
             assertTrue((0 until 450).any { audio.getShort(it * 4) != audio.getShort(0) })
@@ -101,11 +101,13 @@ class CartridgeTest {
         } finally { core.nativeRelease() }
         try {
             assertTrue(core.nativeInitialize(context.assets))
-            assertTrue(core.nativeLoadGameFromBytes(cartridge(1), "First.gb"))
-            assertTrue(core.nativeLink(cartridge(2)))
+            assertTrue(core.nativeLoadGameFromBytes(cartridge(1), "First.gb", MgbaCore.CONSOLE_GB))
+            assertTrue(core.nativeLink(cartridge(2), null))
             core.nativeStart()
-            assertEquals("master received reply", pressed, advance(0))
-            assertEquals("peer received reply", pressed, screen.getShort(46080 + 23040))
+            val lower = ByteBuffer.allocateDirect(screen.capacity())
+            repeat(8) { assertTrue(core.nativePairStep(screen, lower, audio, 0, 0) > 0) }
+            assertEquals("master received reply", pressed, screen.getShort(23040))
+            assertEquals("peer received reply", pressed, lower.getShort(23040))
         } finally { core.nativeRelease() }
     }
 

@@ -1,7 +1,6 @@
 package com.mochi.emulator.emulatormanager
 
 import android.content.Context
-import com.mochi.emulator.emulation.gambatte.GambatteFactory
 import com.mochi.emulator.emulation.melonds.MelondsFactory
 import com.mochi.emulator.emulation.mgba.MgbaFactory
 import com.mochi.emulator.emulatorapi.EmulatorFactory
@@ -15,11 +14,6 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object EmulatorManagerModule {
 
-    @Provides
-    @Singleton
-    fun provideGambatteFactory(context: Context): GambatteFactory {
-        return GambatteFactory(context)
-    }
 
     @Provides
     @Singleton
@@ -36,10 +30,9 @@ object EmulatorManagerModule {
     @Provides
     @Singleton
     fun provideEmulatorFactories(
-        gambatteFactory: GambatteFactory,
         mgbaFactory: MgbaFactory,
         melondsFactory: MelondsFactory
     ): List<EmulatorFactory> {
-        return listOf(gambatteFactory, mgbaFactory, melondsFactory)
+        return listOf(mgbaFactory, melondsFactory)
     }
 }

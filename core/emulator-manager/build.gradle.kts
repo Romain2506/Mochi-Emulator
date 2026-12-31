@@ -40,7 +40,6 @@ dependencies {
     implementation(project(":core:emulator-api"))
     implementation(project(":core:input"))
     implementation(project(":core:saves"))
-    implementation(project(":emulation:gambatte"))
     implementation(project(":emulation:mgba"))
     implementation(project(":emulation:melonds"))
 

@@ -6,7 +6,7 @@ $types = @{
     'Array<String>'='jobjectArray'; ByteBuffer='jobject'; 'android.content.res.AssetManager'='jobject'
 }
 $errorsFound = 0
-foreach ($core in 'gambatte','mgba','melonds') {
+foreach ($core in 'mgba','melonds') {
     $root = Join-Path $PSScriptRoot "../emulation/$core/src/main"
     $file = Get-ChildItem "$root/java" -Recurse -Filter '*Core.kt'
     $kt = Get-Content $file.FullName -Raw

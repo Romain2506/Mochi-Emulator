@@ -15,7 +15,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
 import android.view.SurfaceHolder
-import com.mochi.emulator.emulation.gambatte.GambatteCore
 import com.mochi.emulator.emulation.melonds.MelondsCore
 import com.mochi.emulator.emulation.mgba.MgbaCore
 import java.io.File
@@ -80,12 +79,10 @@ internal class Playback(
 
     private val main = Handler(Looper.getMainLooper())
     private fun signal(event: Event) { main.post { if (!closed) notify(event) } }
-    private var gb: GambatteCore? = null
     private var gba: MgbaCore? = null
     private var nds: MelondsCore? = null
     private val ram = File(context.noBackupFilesDir, game.id + ".sav")
     private val ram2 = peer?.let { File(context.noBackupFilesDir, it.id + if (it.id == game.id) "-2.sav" else ".sav") }
-    private val linkedGb = game.linkable && (peer != null || cable != null)
     private val state = File(context.noBackupFilesDir, game.id + if (game.linkable) ".mgba.state" else ".state")
     private val files = MochiFiles(context)
     private val prefs = RomLibrary(context).prefs
@@ -122,18 +119,6 @@ internal class Playback(
     private fun open() {
         val assets = context.assets
         when {
-            linkedGb -> {
-                val core = GambatteCore(context)
-                gb = core
-                check(core.nativeInitialize(assets))
-                check(core.nativeLoadGameFromBytes(game.file.readBytes(), game.file.name))
-                if (peer != null) {
-                    check(peer.linkable && core.nativeLink(peer.file.readBytes()))
-                    read(requireNotNull(ram2))?.let { check(core.nativePeerLoad(it)) }
-                }
-                read(ram)?.let { check(core.nativeLoadRam(it)) }
-                core.nativeStart()
-            }
             ds -> {
                 val core = MelondsCore(context)
                 nds = core
@@ -164,6 +149,10 @@ internal class Playback(
                     else -> MgbaCore.CONSOLE_GBA
                 }
                 check(core.nativeLoadGameFromBytes(game.file.readBytes(), game.file.name, console))
+                if (peer != null) {
+                    check(game.linkable && peer.linkable)
+                    check(core.nativeLink(peer.file.readBytes(), read(requireNotNull(ram2))))
+                }
                 read(ram)?.let { existing ->
                     if (game.linkable) {
                         val original = File(ram.parentFile, ram.name + ".before-mgba")
@@ -193,7 +182,7 @@ internal class Playback(
         }
     }
 
-    private fun battery() = gb?.nativeSaveRam() ?: gba?.nativeSaveRam() ?: nds?.nativeSaveRam()
+    private fun battery() = gba?.nativeSaveRam() ?: nds?.nativeSaveRam()
 
     private fun flushRam() {
         if (imported) return
@@ -201,7 +190,7 @@ internal class Playback(
             write(ram, battery())
             files.mirror(game, ram)
             if (ram2 != null && peer != null) {
-                write(ram2, gb?.nativePeerSave())
+                write(ram2, gba?.nativePeerSave())
                 files.mirror(peer, ram2)
             }
         } catch (_: IOException) { signal(Event.SAVE_ERROR) }
@@ -255,7 +244,6 @@ internal class Playback(
                     val codes = (if (ds) requireNotNull(dsInstructions(validated)) else validated).toTypedArray()
                     val descriptions = Array(codes.size) { "" }
                     val enabled = BooleanArray(codes.size) { true }
-                    gb?.nativeSetCheats(codes, descriptions, enabled)
                     gba?.nativeSetCheats(codes, descriptions, IntArray(codes.size), enabled)
                     nds?.nativeSetCheats(codes, descriptions, enabled)
                     cheatText = validated.joinToString("\n")
@@ -288,7 +276,7 @@ internal class Playback(
     }
 
     private fun saveState(target: File, upper: Bitmap, silent: Boolean = false) {
-        val bytes = gb?.nativeSaveState(0) ?: gba?.nativeSaveState(0) ?: nds?.nativeSaveState(0)
+        val bytes = gba?.nativeSaveState(0) ?: nds?.nativeSaveState(0)
         if (bytes == null || bytes.isEmpty()) signal(Event.SAVE_ERROR)
         else {
             write(target, bytes)
@@ -311,7 +299,7 @@ internal class Playback(
 
     private fun restoreState(target: File) {
         val bytes = read(target)
-        val ok = bytes != null && (gb?.nativeLoadState(0, bytes) ?: gba?.nativeLoadState(0, bytes)
+        val ok = bytes != null && (gba?.nativeLoadState(0, bytes)
             ?: nds?.nativeLoadState(0, bytes)) == true
         signal(if (ok) Event.RESTORED else Event.NO_STATE)
     }
@@ -344,11 +332,11 @@ internal class Playback(
     }
 
     private fun play() {
-        val format = if (linkedGb) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
+        val format = Bitmap.Config.ARGB_8888
         val first = Bitmap.createBitmap(width, height, format)
         val other = if (peer != null || ds) Bitmap.createBitmap(width, height, format) else null
         val pixels = ByteBuffer.allocateDirect(width * height * 4)
-        val lower = if (ds) ByteBuffer.allocateDirect(width * height * 4) else pixels
+        val lower = if (other != null) ByteBuffer.allocateDirect(width * height * 4) else pixels
         val sound = ByteBuffer.allocateDirect(4096).order(ByteOrder.nativeOrder())
         var track = audioTrack()
         var lastVolume = -1f
@@ -400,10 +388,10 @@ internal class Playback(
                 val keys = pads.get(0)
                 if (keys != 0 || stylus >= 0) interacted = true
                 val count = if (cable != null) {
-                    gb?.nativeCableStep(pixels, sound, keys, cable)
-                        ?: requireNotNull(gba).nativeCableStep(pixels, sound, keys, cable, cable.host)
-                } else gb?.nativeStep(pixels, sound, keys, pads.get(1))
-                    ?: gba?.nativeStep(pixels, sound, keys)
+                    requireNotNull(gba).nativeCableStep(pixels, sound, keys, cable, cable.host)
+                } else if (peer != null) {
+                    requireNotNull(gba).nativePairStep(pixels, lower, sound, keys, pads.get(1))
+                } else gba?.nativeStep(pixels, sound, keys)
                     ?: requireNotNull(nds).run {
                         val pen = stylus
                         nativeSetInput(0, keys, pen and 255, pen shr 8, if (pen < 0) 0 else 255)
@@ -464,7 +452,6 @@ internal class Playback(
         } finally {
             cable?.close()
             try {
-                gb?.nativeRelease()
                 gba?.nativeRelease()
                 nds?.nativeRelease()
             } catch (_: LinkageError) { signal(Event.ERROR) }

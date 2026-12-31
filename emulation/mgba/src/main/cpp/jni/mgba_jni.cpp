@@ -336,6 +336,10 @@ private:
 
 // Global core instance
 static std::unique_ptr<MgbaCore> g_core;
+static std::unique_ptr<MgbaCore> peerCore;
+extern "C" void pairPorts(mCore*, mCore*);
+extern "C" bool pocketFrame(mCore*, JNIEnv*, jobject);
+extern "C" void finishPocketFrame();
 static std::mutex g_core_mutex;
 
 static MgbaCore* getCore() {
@@ -651,6 +655,7 @@ Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeRelease(
     JNIEnv* env, jobject thiz) {
     MgbaCore* core = getCore();
     core->cleanup();
+    peerCore.reset();
     releaseCore();
 }
 
@@ -659,9 +664,58 @@ Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeRelease(
 extern "C" JNIEXPORT jint JNICALL
 Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeCableStep(
     JNIEnv* env, jobject thiz, jobject screen, jobject audio, jint keys, jobject cable, jboolean host) {
-    if (!getCore()->instance() || getCore()->instance()->platform(getCore()->instance()) != mPLATFORM_GBA) return -1;
+    mCore* board = getCore()->instance();
+    if (!board || !cable) return -1;
+    if (board->platform(board) == mPLATFORM_GB) {
+        if (!pocketFrame(board, env, cable)) return -1;
+        auto frames = Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeStep(env, thiz, screen, audio, keys);
+        finishPocketFrame();
+        return frames;
+    }
+    if (board->platform(board) != mPLATFORM_GBA) return -1;
     if (!beginCableFrame(getCore()->instance(), env, cable, host)) return -1;
     auto frames = Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeStep(env, thiz, screen, audio, keys);
     endCableFrame();
     return frames;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeLink(
+    JNIEnv* env, jobject thiz, jbyteArray rom, jbyteArray ram) {
+    auto* primary = getCore()->instance();
+    if (!primary || primary->platform(primary) != mPLATFORM_GB || peerCore) return false;
+    auto peer = std::unique_ptr<MgbaCore>(new MgbaCore());
+    if (!peer->selectConsole(1)) return false;
+    const auto length = env->GetArrayLength(rom);
+    if (length < 32768 || length > 8388608) return false;
+    std::vector<uint8_t> data(length);
+    env->GetByteArrayRegion(rom, 0, length, reinterpret_cast<jbyte*>(data.data()));
+    if (!peer->loadGameFromMemory(data.data(), data.size())) return false;
+    if (ram) {
+        data.resize(env->GetArrayLength(ram));
+        env->GetByteArrayRegion(ram, 0, data.size(), reinterpret_cast<jbyte*>(data.data()));
+        if (!peer->loadRam(data)) return false;
+    }
+    peer->start();
+    pairPorts(primary, peer->instance());
+    peerCore = std::move(peer);
+    return true;
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativePeerSave(JNIEnv* env, jobject thiz) {
+    std::vector<uint8_t> bytes;
+    if (!peerCore || !peerCore->saveRam(bytes)) return nullptr;
+    auto out = env->NewByteArray(bytes.size());
+    if (out) env->SetByteArrayRegion(out, 0, bytes.size(), reinterpret_cast<const jbyte*>(bytes.data()));
+    return out;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativePairStep(
+    JNIEnv* env, jobject thiz, jobject screen, jobject lower, jobject audio, jint keys, jint second) {
+    if (!peerCore || env->GetDirectBufferCapacity(lower) < static_cast<jlong>(peerCore->screenBytes())) return -1;
+    int16_t scratch[2048];
+    if (peerCore->step(static_cast<uint32_t*>(env->GetDirectBufferAddress(lower)), scratch, second) < 0) return -1;
+    return Java_com_mochi_emulator_emulation_mgba_MgbaCore_nativeStep(env, thiz, screen, audio, keys);
 }

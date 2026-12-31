@@ -78,6 +78,9 @@ class MgbaCore(
     external fun nativeSetRewind(enabled: Boolean): Unit
     external fun nativeRewindStep(): Unit
     external fun nativeCableStep(screen: ByteBuffer, audio: ByteBuffer, keys: Int, cable: Any, host: Boolean): Int
+    external fun nativeLink(data: ByteArray, ram: ByteArray?): Boolean
+    external fun nativePeerSave(): ByteArray?
+    external fun nativePairStep(screen: ByteBuffer, lower: ByteBuffer, audio: ByteBuffer, keys: Int, second: Int): Int
     external fun nativeStep(screen: ByteBuffer, audio: ByteBuffer, keys: Int): Int
     external fun nativeGetFrame(buffer: ByteBuffer, width: Int, height: Int): Unit
     external fun nativeSetCheats(codes: Array<String>, descriptions: Array<String>, types: IntArray, enabled: BooleanArray): Unit

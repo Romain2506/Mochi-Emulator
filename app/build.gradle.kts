@@ -147,7 +147,6 @@ dependencies {
     implementation(project(":features:game-details"))
 
     // Emulation modules
-    implementation(project(":emulation:gambatte"))
     implementation(project(":emulation:mgba"))
     implementation(project(":emulation:melonds"))
 

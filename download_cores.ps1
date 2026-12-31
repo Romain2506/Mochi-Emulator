@@ -8,20 +8,6 @@ $EmulationDir = Join-Path $ProjectRoot "emulation"
 
 Write-Host "Downloading emulation core sources..." -ForegroundColor Green
 
-# Gambatte (GB/GBC) - libretro fork
-Write-Host "=== Downloading Gambatte ===" -ForegroundColor Cyan
-$GambatteDir = Join-Path $EmulationDir "gambatte/src/main/cpp/gambatte"
-if (-not (Test-Path $GambatteDir)) {
-    New-Item -ItemType Directory -Path $GambatteDir -Force | Out-Null
-    Set-Location $GambatteDir
-    git clone --depth 1 --branch master https://github.com/libretro/gambatte.git .
-    # Remove unnecessary files
-    Remove-Item -Recurse -Force .git, qt, tests, *.md, *.txt, *.cmake, *.in -ErrorAction SilentlyContinue
-    Write-Host "Gambatte downloaded successfully" -ForegroundColor Green
-} else {
-    Write-Host "Gambatte already exists, skipping" -ForegroundColor Yellow
-}
-
 # mGBA (GBA)
 Write-Host "=== Downloading mGBA ===" -ForegroundColor Cyan
 $MgbaDir = Join-Path $EmulationDir "mgba/src/main/cpp/mgba"

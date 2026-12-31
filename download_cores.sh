@@ -35,7 +35,6 @@ fetch_core() {
     return 1
 }
 
-fetch_core gambatte libretro/gambatte-libretro 5ab5012179b54dd2f8c142f324d3e714c98cecac
 fetch_core mgba mgba-emu/mgba 1c61b54208ca6266129d0f2394c04bd8c44f98c5
 fetch_core melonds melonDS-emu/melonDS 430de6b2702bb93faa8c2004aff3fbd084db4a1e
 
