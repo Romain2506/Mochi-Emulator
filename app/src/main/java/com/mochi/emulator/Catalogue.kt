@@ -224,27 +224,10 @@ internal fun CatalogueDialog(t: Labels, games: List<Cartridge>, releases: List<R
                     OutlinedTextField(query,{ query = it.take(100) },Modifier.fillMaxWidth(),singleLine = true,
                         shape = RoundedCornerShape(28.dp),leadingIcon = { Icon(Icons.Default.Search,null) },
                         placeholder = { Text(t("Jeu, genre, année, auteur","Game, genre, year, creator")) })
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilledTonalButton(onClick = importFiles) {
-                            Icon(Icons.Default.FolderOpen, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(t("Importer", "Import"))
-                        }
-                        OutlinedButton(onClick = {
-                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse("https://romsfun.com/"))
-                                .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
-                            try {
-                                context.startActivity(intent)
-                            } catch (_: android.content.ActivityNotFoundException) {
-                                android.widget.Toast.makeText(context, t("Navigateur indisponible", "Browser unavailable"),
-                                    android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        }) {
-                            Text("RomsFun")
-                            Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Default.OpenInNew, t("Ouvrir dans le navigateur", "Open in browser"), Modifier.size(18.dp))
-                        }
+                    FilledTonalButton(onClick = importFiles) {
+                        Icon(Icons.Default.FolderOpen, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(t("Importer", "Import"))
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (choice in listOf("","♥","↓","GB","GBC","GBA")+genres) {
