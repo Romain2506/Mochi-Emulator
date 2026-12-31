@@ -21,9 +21,10 @@ import androidx.compose.ui.window.Dialog
 @Composable
 internal fun PlayerMenu(
     t: Labels, session: Playback, offline: Boolean, paused: Boolean, level: Float,
-    muted: Boolean, fast: Boolean, pad: PadOptions, close: () -> Unit, pause: () -> Unit,
-    quit: () -> Unit, capture: () -> Unit, volume: (Float, Boolean) -> Unit,
+    fast: Boolean, pad: PadOptions, close: () -> Unit, pause: () -> Unit,
+    quit: () -> Unit, capture: () -> Unit, volume: (Float) -> Unit,
     turbo: (Boolean) -> Unit, customize: (PadOptions) -> Unit, arrange: () -> Unit, dismiss: () -> Unit,
+    perGame: Boolean, chooseProfile: (Boolean) -> Unit, publishProfile: () -> Unit,
     settings: @Composable (() -> Unit) -> Unit,
 ) {
     var saves by remember { mutableStateOf(false) }
@@ -35,6 +36,10 @@ internal fun PlayerMenu(
         }
         return
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(session) { RomLibrary(context.applicationContext).prefs }
+    var multiplayer by remember { mutableStateOf(false) }
+    var romOnline by remember { mutableStateOf(prefs.getBoolean("online-" + session.game.id, true)) }
     var editing by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf(false) }
     fun back() {
@@ -49,134 +54,199 @@ internal fun PlayerMenu(
     val lines = remember(text) { cheatLines(session.game.type, text) }
     fun submit(cmd: Command) { session.submit(cmd); close() }
 
+    @Composable fun QuickSection() {
+        if (offline) {
+            val file = session.slot(session.activeSlot)
+            val stamp = file.lastModified()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SlotPreview(session.preview(file), Modifier.size(60.dp, 46.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t("Sauvegarde rapide", "Quick state"), style = MaterialTheme.typography.titleSmall)
+                    Text(if (stamp == 0L) t("Emplacement vide", "Empty slot")
+                        else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+                            java.text.DateFormat.SHORT).format(java.util.Date(stamp)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (i in 0..3) {
+                    FilterChip(selected = session.activeSlot == i, onClick = { session.selectSlot(i) },
+                        modifier = Modifier.weight(if (i == 0) 1.65f else 1f),
+                        label = { Text(if (i == 0) t("Rapide", "Quick") else "$i") })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ submit(Command.Slot(session.activeSlot, false)) }, Modifier.weight(1f)) {
+                    Text(t("Sauver", "Save"))
+                }
+                FilledTonalButton({ submit(Command.Slot(session.activeSlot, true)) }, Modifier.weight(1f), enabled = stamp > 0) {
+                    Text(t("Charger", "Load"))
+                }
+            }
+            TextButton({ saves = true }, Modifier.fillMaxWidth()) {
+                Text(t("Gérer les sauvegardes", "Manage saves"))
+            }
+        } else Text(t("Sauvegarde rapide, codes et vitesse ×2 disponibles en solo hors ligne.",
+            "Quick saves, cheats and double speed are for offline solo play."))
+    }
+
+    @Composable fun Actions(landscape: Boolean) {
+        val compact = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+        if (offline) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton({ editing = true }, Modifier.weight(1f), contentPadding = compact) {
+                Text(t("Codes de triche", "Cheat codes"), style = MaterialTheme.typography.labelMedium)
+            }
+            Box(Modifier.weight(1f)) { Option(t("Vitesse ×2", "Double speed"), fast, turbo) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton({ controls = true }, Modifier.weight(1.3f), contentPadding = compact) {
+                Text(t("Modifier les commandes", "Edit controls"), style = MaterialTheme.typography.labelMedium)
+            }
+            FilledTonalButton({ preferences = true }, Modifier.weight(1f), contentPadding = compact) {
+                Text(t.settings, style = MaterialTheme.typography.labelMedium)
+            }
+            FilledTonalButton({ multiplayer = true }, Modifier.weight(1f), contentPadding = compact) {
+                Text(t("Multijoueur", "Multiplayer"), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(if (level == 0f) Icons.Default.VolumeOff else Icons.Default.VolumeUp, t.sound)
+            Slider(level, volume, Modifier.weight(1f))
+            Text((level * 100).roundToInt().toString() + " %", style = MaterialTheme.typography.labelMedium)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(pause, Modifier.weight(1f), contentPadding = compact) {
+                Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (paused) t("Reprendre", "Resume") else "Pause")
+            }
+            OutlinedButton(capture, Modifier.weight(1f), contentPadding = compact) {
+                Icon(Icons.Default.PhotoCamera, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(t("Capture", "Screenshot"))
+            }
+        }
+        @Composable fun ExitActions(resumeModifier: Modifier, exitModifier: Modifier) {
+            Button({ if (paused) pause() else close() }, resumeModifier, contentPadding = compact) {
+                Text(t("Retour au jeu", "Back to game"))
+            }
+            TextButton(quit, exitModifier, contentPadding = compact) {
+                Text(t("Quitter le jeu", "Exit game"), color = MaterialTheme.colorScheme.error)
+            }
+        }
+        if (landscape) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ExitActions(Modifier.weight(1f), Modifier.weight(1f))
+        } else ExitActions(Modifier.fillMaxWidth(), Modifier.fillMaxWidth())
+    }
+
     Dialog(onDismissRequest = { if (editing || controls || saves) back() else dismiss() },
-        properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false)) {
-        Surface(shape = MaterialTheme.shapes.extraLarge) {
-            val scroll = rememberScrollState()
-            LaunchedEffect(controls, editing, saves) { scroll.scrollTo(0) }
-            Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val game = session.game
-                    if (!controls && !editing && !saves) {
-                        val fallback = painterResource(R.drawable.mochi_mascot)
-                        AsyncImage(game.cover, null, Modifier.size(56.dp, 72.dp),
-                            fallback = fallback, error = fallback, placeholder = fallback)
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(when {
-                            saves -> t("Sauvegardes", "Saves")
-                            controls -> t("Modifier les commandes", "Edit controls")
-                            editing -> t("Codes de triche", "Cheat codes")
-                            else -> game.title
-                        }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(game.type.uppercase() + if (offline) "   •   " + t("Solo", "Solo") else "   •   " + t("Connecté", "Linked"),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
-                    }
-                    IconButton(onClick = { back() }) {
-                        Icon(Icons.Default.Close, t.close)
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+        val home = !controls && !editing && !saves
+        val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        Box(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            val split = home && landscape
+            Surface(Modifier.widthIn(max = if (split) 820.dp else 440.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+                val scroll = rememberScrollState()
+                LaunchedEffect(controls, editing, saves) { scroll.scrollTo(0) }
+                @Composable fun Header() {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val game = session.game
+                        if (!controls && !editing && !saves) {
+                            val fallback = painterResource(R.drawable.mochi_mascot)
+                            AsyncImage(game.cover, null, Modifier.size(46.dp, 54.dp),
+                                fallback = fallback, error = fallback, placeholder = fallback)
+                            Spacer(Modifier.width(12.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(when {
+                                saves -> t("Sauvegardes", "Saves")
+                                controls -> t("Modifier les commandes", "Edit controls")
+                                editing -> t("Codes de triche", "Cheat codes")
+                                else -> game.title
+                            }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(game.type.uppercase() + if (offline) "   •   " + t("Solo", "Solo") else "   •   " + t("Connecté", "Linked"),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                        }
+                        IconButton(onClick = { back() }) {
+                            Icon(Icons.Default.Close, t.close)
+                        }
                     }
                 }
-                if (saves) {
-                    SavePanel(t, session, ::submit)
-                } else if (controls) {
-                    ControlEditor(t, pad, offline, session.peer == null, session.game.type, customize, arrange) { controls = false }
-                } else if (editing) {
-                    val format = when (session.game.type) {
-                        "nds" -> "Action Replay DS · 02 / 12 / 22 / 52 / E2 / D2\n02XXXXXX XXXXXXXX"
-                        "gba" -> "CodeBreaker · 32 / 82\n820XXXXX XXXX"
-                        else -> "GameShark · 01XXXXXX"
-                    }
-                    Text(format)
-                    Text(t("Une ligne par code. Utilise des codes compatibles et sauvegarde avant de les activer.",
-                        "One code per line. Use compatible codes and save first."))
-                    if (session.ds) Text(t("Activer un code de triche rendra cette sauvegarde définitivement incompatible avec Wiimmfi dans Mochi. Effacer les codes ne retire pas ce verrou.",
-                        "Applying a cheat permanently disables Wiimmfi for this save in Mochi. Clearing codes does not remove this lock."),
-                        color = MaterialTheme.colorScheme.error)
-                    OutlinedTextField(text, { if (it.length <= (if (session.ds) 4096 else 1024)) text = it }, Modifier.fillMaxWidth(),
-                        minLines = 3, maxLines = 7, isError = lines == null,
-                        label = { Text(t("Codes de cette session", "Session codes")) })
-                    CheatShelf(t, session, text) { text = it }
-                    if (lines == null) Text(t("Vérifie le format, les adresses et la longueur des blocs.", "Unsupported code or address."),
-                        color = MaterialTheme.colorScheme.error)
-                    Row {
-                        TextButton(onClick = { text = "" }) { Text(t("Effacer", "Clear")) }
-                        Spacer(Modifier.weight(1f))
-                        Button(enabled = lines != null, onClick = {
-                            if (lines != null) {
-                                submit(Command.SetCheats(lines))
-                            }
-                        }) { Text(t("Appliquer", "Apply")) }
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = pause, modifier = Modifier.weight(1f)) {
-                            Text(if (paused) t("Reprendre", "Resume") else "Pause")
+                Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(if (home) 12.dp else 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (home) 2.dp else 10.dp)) {
+                    if (!split) Header()
+                    if (saves) {
+                        SavePanel(t, session, ::submit)
+                    } else if (controls) {
+                        ProfileSelector(t, session.game.type, perGame, chooseProfile, publishProfile)
+                        ControlEditor(t, pad, offline, session.peer == null, session.game.type, customize, arrange) { controls = false }
+                    } else if (editing) {
+                        val format = when (session.game.type) {
+                            "nds" -> "Action Replay DS · 02 / 12 / 22 / 52 / E2 / D2\n02XXXXXX XXXXXXXX"
+                            "gba" -> "CodeBreaker · 32 / 82\n820XXXXX XXXX"
+                            else -> "GameShark · 01XXXXXX"
                         }
-                        FilledTonalButton(onClick = capture, modifier = Modifier.weight(1f)) {
-                            Text(t("Capture", "Screenshot"))
+                        Text(format)
+                        Text(t("Une ligne par code. Utilise des codes compatibles et sauvegarde avant de les activer.",
+                            "One code per line. Use compatible codes and save first."))
+                        if (session.ds) Text(t("Activer un code de triche rendra cette sauvegarde définitivement incompatible avec Wiimmfi dans Mochi. Effacer les codes ne retire pas ce verrou.",
+                            "Applying a cheat permanently disables Wiimmfi for this save in Mochi. Clearing codes does not remove this lock."),
+                            color = MaterialTheme.colorScheme.error)
+                        OutlinedTextField(text, { if (it.length <= (if (session.ds) 4096 else 1024)) text = it }, Modifier.fillMaxWidth(),
+                            minLines = 3, maxLines = 7, isError = lines == null,
+                            label = { Text(t("Codes de cette session", "Session codes")) })
+                        CheatShelf(t, session, text) { text = it }
+                        if (lines == null) Text(t("Vérifie le format, les adresses et la longueur des blocs.", "Unsupported code or address."),
+                            color = MaterialTheme.colorScheme.error)
+                        Row {
+                            TextButton(onClick = { text = "" }) { Text(t("Effacer", "Clear")) }
+                            Spacer(Modifier.weight(1f))
+                            Button(enabled = lines != null, onClick = {
+                                if (lines != null) {
+                                    submit(Command.SetCheats(lines))
+                                }
+                            }) { Text(t("Appliquer", "Apply")) }
                         }
-                    }
-                    if (offline) {
-                        Text(t("Sauvegarde rapide", "Quick state"), style = MaterialTheme.typography.titleSmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (i in 0..3) {
-                                FilterChip(selected = session.activeSlot == i, onClick = { session.selectSlot(i) },
-                                    label = { Text(if (i == 0) t("Rapide", "Quick") else "$i") })
-                            }
-                        }
-                        val stamp = session.slot(session.activeSlot).lastModified()
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SlotPreview(session.preview(session.slot(session.activeSlot)), Modifier.size(88.dp, 68.dp))
-                            Text(if (stamp == 0L) t("Emplacement vide", "Empty slot")
-                                else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
-                                    java.text.DateFormat.SHORT).format(java.util.Date(stamp)),
-                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton({ submit(Command.Slot(session.activeSlot, false)) }, Modifier.weight(1f)) {
-                                Text(t("Sauver", "Save"))
-                            }
-                            FilledTonalButton({ submit(Command.Slot(session.activeSlot, true)) }, Modifier.weight(1f), enabled = stamp > 0) {
-                                Text(t("Charger", "Load"))
-                            }
-                        }
-                        FilledTonalButton({ saves = true }, Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.FolderOpen, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(t("Gérer les sauvegardes", "Manage saves"))
-                        }
-                        OutlinedButton({ editing = true }, Modifier.fillMaxWidth()) {
-                            Text(t("Codes de triche", "Cheat codes"))
-                        }
-                        Option(t("Vitesse ×2", "Double speed"), fast, turbo)
                     } else {
-                        Text(t("Sauvegarde rapide, codes et vitesse ×2 disponibles en solo hors ligne.",
-                            "Quick saves, cheats and double speed are for offline solo play."))
-                    }
-                    HorizontalDivider()
-                    Option(t("Muet", "Mute"), muted) { volume(if (!it && level == 0f) .7f else level, it) }
-                    Text(t.sound + " · " + (level * 100).toInt() + " %")
-                    Slider(level, { volume(it, it == 0f) })
-                    OutlinedButton(onClick = { controls = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(t("Modifier les commandes", "Edit controls"))
-                    }
-                    TextButton(onClick = { preferences = true }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Settings, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(t.settings)
-                    }
-                    Button(onClick = { if (paused) pause() else close() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(t("Retour au jeu", "Back to game"))
-                    }
-                    TextButton(onClick = quit, modifier = Modifier.fillMaxWidth()) {
-                        Text(t("Quitter le jeu", "Exit game"))
+                        if (split) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Header()
+                                    QuickSection()
+                                }
+                                VerticalDivider(Modifier.height(180.dp))
+                                Column(Modifier.weight(1.45f)) { Actions(landscape = true) }
+                            }
+                        } else {
+                            QuickSection()
+                            HorizontalDivider()
+                            Actions(landscape = false)
+                        }
                     }
                 }
             }
         }
     }
+
+    if (multiplayer) AlertDialog(onDismissRequest = { multiplayer = false },
+        title = { Text(t("Multijoueur", "Multiplayer")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (prefs.getBoolean("multiplayer", true)) {
+                    Option(t("Activer pour cette ROM", "Enable for this ROM"), romOnline) {
+                        romOnline = it
+                        prefs.edit().putBoolean("online-" + session.game.id, it).apply()
+                    }
+                    Text(if (session.ds) t("Active aussi Wiimmfi dans les paramètres généraux, puis relance le jeu et ouvre son menu WFC.",
+                        "Also enable Wiimmfi in general settings, then restart the game and open its WFC menu.")
+                        else t("Pour choisir un partenaire, ouvre Multijoueur dans la bibliothèque.",
+                            "To choose a partner, open Multiplayer in the library."))
+                } else Text(t("Autorise le multijoueur dans les paramètres généraux.", "Allow multiplayer in general settings."))
+            }
+        },
+        confirmButton = { TextButton({ multiplayer = false }) { Text(t.close) } },
+        dismissButton = { TextButton({ multiplayer = false; preferences = true }) { Text(t.settings) } })
 }
 
 @Composable
@@ -192,11 +262,27 @@ internal data class PadOptions(
     val size: Float = 1f, val opacity: Float = 1f, val swap: Boolean = false, val peach: Boolean = false,
     val fast: Boolean = false, val capture: Boolean = false, val save: Boolean = false, val pause: Boolean = false,
     val screenY: Float = .5f, val padY: Float = 1f, val screenScale: Float = 1f,
+    val load: Boolean = false, val shortcutSize: Float = 48f, val order: List<String> = defaultShortcuts,
+    val hidden: Set<String> = emptySet(),
     val bottomRow: Boolean = false, val combo: String = "", val feedback: Int = 1, val layout: Map<String, Placement> = emptyMap(),
 ) {
+    fun shortcuts(offline: Boolean) = order.filter {
+        when (it) {
+            "fast" -> offline && fast
+            "capture" -> capture
+            "save" -> offline && save
+            "load" -> offline && load
+            "pause" -> pause
+            else -> it == "menu"
+        }
+    }
+
     fun store(prefs: android.content.SharedPreferences, type: String) {
         prefs.edit().putFloat("padSize-$type", size).putFloat("padOpacity-$type", opacity)
             .putFloat("screenY-$type", screenY).putFloat("padY-$type", padY).putFloat("screenScale-$type", screenScale)
+            .putBoolean("load-$type", load).putFloat("shortcutSize-$type", shortcutSize)
+            .putString("shortcutOrder-$type", order.joinToString(","))
+            .putStringSet("hidden-$type", hidden.toSet())
             .putBoolean("bottomRow-$type", bottomRow)
             .putBoolean("swap-$type", swap).putBoolean("peach-$type", peach)
             .putBoolean("fast-$type", fast).putBoolean("capture-$type", capture)
@@ -212,6 +298,10 @@ internal data class PadOptions(
             screenY = prefs.getFloat("screenY-$type", .5f).coerceIn(0f, 1f),
             padY = prefs.getFloat("padY-$type", 1f).coerceIn(0f, 1f),
             screenScale = prefs.getFloat("screenScale-$type", 1f).coerceIn(.75f, 1f),
+            load = prefs.getBoolean("load-$type", false),
+            shortcutSize = prefs.getFloat("shortcutSize-$type", 48f).coerceIn(48f, 68f),
+            order = shortcutOrder(prefs.getString("shortcutOrder-$type", "").orEmpty()),
+            hidden = prefs.getStringSet("hidden-$type", emptySet()).orEmpty().toSet(),
             bottomRow = prefs.getBoolean("bottomRow-$type", false),
             layout = decodeLayout(prefs.getString("layout-$type", "").orEmpty()),
             combo = prefs.getString("combo-$type", "").orEmpty(),
@@ -227,6 +317,27 @@ internal data class PadOptions(
 }
 
 @Composable
+private fun ProfileSelector(t: Labels, type: String, perGame: Boolean, choose: (Boolean) -> Unit, publish: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    val console = type.uppercase()
+    Text(t("Enregistrer pour", "Save for"), style = MaterialTheme.typography.titleMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!perGame, { choose(false) }, label = { Text(t("Tous · $console", "All · $console")) })
+        FilterChip(perGame, { choose(true) }, label = { Text(t("Cette ROM", "This ROM")) })
+    }
+    Text(if (perGame) t("Réglages enregistrés pour cette ROM uniquement.", "Changes saved for this game only.")
+        else t("Les jeux $console sans profil personnel partagent ces réglages.",
+            "Shared by $console games without their own profile."), style = MaterialTheme.typography.bodySmall)
+    if (perGame) TextButton({ confirm = true }) { Text(t("Copier vers tous les jeux $console", "Copy to all $console games")) }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text(t("Remplacer le profil partagé ?", "Replace shared profile?")) },
+        text = { Text(t("Cette orientation sera mise à jour pour les jeux $console. Les profils personnels seront conservés.",
+            "This updates the current orientation for $console games. Personal profiles are kept.")) },
+        confirmButton = { TextButton({ confirm = false; publish() }) { Text(t("Copier", "Copy")) } },
+        dismissButton = { TextButton({ confirm = false }) { Text(t("Annuler", "Cancel")) } })
+}
+
+@Composable
 private fun ControlEditor(t: Labels, pad: PadOptions, offline: Boolean, single: Boolean, type: String, change: (PadOptions) -> Unit,
     arrange: () -> Unit, done: () -> Unit) {
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -237,8 +348,41 @@ private fun ControlEditor(t: Labels, pad: PadOptions, offline: Boolean, single: 
         Spacer(Modifier.width(8.dp))
         Text(t("Placer les touches", "Arrange controls"))
     }
-    Text(t("Taille des commandes", "Control size") + " · " + (pad.size * 100).roundToInt() + " %")
-    Slider(pad.size, { change(pad.copy(size = it)) }, valueRange = .8f..1.2f, steps = 7)
+    var visibility by remember { mutableStateOf(false) }
+    val controls = controlNames(type)
+    val count = controls.count { it !in pad.hidden }
+    OutlinedButton(onClick = { visibility = !visibility }, modifier = Modifier.fillMaxWidth()) {
+        Icon(if (visibility) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+        Text(t("Touches visibles", "Visible controls") + " · $count/${controls.size}")
+    }
+    if (visibility) {
+        controls.chunked(2).forEach { group ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                group.forEach { id ->
+                    val shown = id !in pad.hidden
+                    FilterChip(shown, {
+                        change(pad.copy(hidden = if (shown) pad.hidden + id else pad.hidden - id))
+                    }, label = { Text(if (id == "D") t("Croix", "D-pad") else id) })
+                }
+            }
+        }
+        TextButton(onClick = { change(pad.copy(hidden = emptySet())) }, enabled = count < controls.size) {
+            Text(t("Tout réafficher", "Show all"))
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(t("Taille des commandes", "Control size"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text((pad.size * 100).roundToInt().toString() + " %")
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ change(pad.copy(size = (pad.size - .05f).coerceAtLeast(.8f))) }, enabled = pad.size > .8f) {
+            Icon(Icons.Default.Remove, t("Réduire les commandes", "Shrink controls"))
+        }
+        Slider(pad.size, { change(pad.copy(size = it)) }, Modifier.weight(1f), valueRange = .8f..1.2f, steps = 7)
+        IconButton({ change(pad.copy(size = (pad.size + .05f).coerceAtMost(1.2f))) }, enabled = pad.size < 1.2f) {
+            Icon(Icons.Default.Add, t("Agrandir les commandes", "Enlarge controls"))
+        }
+    }
     if (!wide && single) {
         Text(t("Taille de l’écran", "Screen size") + " · " + (pad.screenScale * 100).roundToInt() + " %")
         Slider(pad.screenScale, { change(pad.copy(screenScale = it)) }, valueRange = .75f..1f, steps = 4)
@@ -290,7 +434,40 @@ private fun ControlEditor(t: Labels, pad: PadOptions, offline: Boolean, single: 
     if (offline) Option(t("Vitesse ×2", "Double speed"), pad.fast) { change(pad.copy(fast = it)) }
     Option(t("Capture", "Screenshot"), pad.capture) { change(pad.copy(capture = it)) }
     if (offline) Option(t("Sauver", "Save"), pad.save) { change(pad.copy(save = it)) }
+    if (offline) Option(t("Charger la plus récente", "Load latest"), pad.load) { change(pad.copy(load = it)) }
     Option("Pause", pad.pause) { change(pad.copy(pause = it)) }
+    val shown = pad.shortcuts(offline)
+    if (shown.size > 1) {
+        Text(t("Taille des raccourcis", "Shortcut size") + " · " + (pad.shortcutSize / 48f * 100).roundToInt() + " %")
+        Slider(pad.shortcutSize, { change(pad.copy(shortcutSize = it)) }, valueRange = 48f..68f, steps = 4)
+        Text(t("Ordre de gauche à droite", "Left to right"), style = MaterialTheme.typography.titleSmall)
+        shown.forEachIndexed { index, id ->
+            val label = when (id) {
+                "save" -> t("Sauver", "Save")
+                "load" -> t("Charger", "Load")
+                "capture" -> t("Capture", "Screenshot")
+                "fast" -> "×2"
+                "pause" -> "Pause"
+                else -> "Menu"
+            }
+            fun swap(other: Int) {
+                val order = pad.order.toMutableList()
+                java.util.Collections.swap(order, order.indexOf(id), order.indexOf(shown[other]))
+                change(pad.copy(order = order))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f))
+                IconButton({ swap(index - 1) }, enabled = index > 0) {
+                    Icon(Icons.Default.ChevronLeft, t("À gauche", "Move left") + " · $label")
+                }
+                IconButton({ swap(index + 1) }, enabled = index < shown.lastIndex) {
+                    Icon(Icons.Default.ChevronRight, t("À droite", "Move right") + " · $label")
+                }
+            }
+        }
+        if (pad.load && offline) Text(t("Charger reprend l’instantané le plus récent, sauvegarde automatique comprise.",
+            "Load restores the latest snapshot, including autosaves."), style = MaterialTheme.typography.bodySmall)
+    }
     TextButton(onClick = { change(PadOptions()) }, Modifier.fillMaxWidth()) {
         Text(t("Réinitialiser", "Reset"))
     }

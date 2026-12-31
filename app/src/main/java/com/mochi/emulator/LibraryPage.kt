@@ -217,7 +217,8 @@ internal fun PairDialog(t: Labels, choices: List<Cartridge>, first: Cartridge?,
 }
 
 @Composable
-internal fun SettingsPage(t: Labels, volume: Float, dark: Boolean, haptics: Boolean, stats: Boolean, wfc: Boolean,
+internal fun SettingsPage(t: Labels, volume: Float, dark: Boolean, haptics: Boolean, stats: Boolean, wfc: Boolean, multiplayer: Boolean,
+    onMultiplayer: (Boolean) -> Unit,
     autoCovers: Boolean, onCovers: (Boolean) -> Unit,
     onWifi: (Boolean) -> Unit,
     onBack: () -> Unit, onLanguage: (Boolean) -> Unit, onVolume: (Float) -> Unit,
@@ -240,10 +241,12 @@ internal fun SettingsPage(t: Labels, volume: Float, dark: Boolean, haptics: Bool
         Preference(t("Afficher les FPS", "Show FPS"), stats, onStats)
         Preference(t("Thème sombre", "Dark theme"), dark, onDark)
         HorizontalDivider()
-        Preference("Nintendo DS · Wiimmfi (Kaeru WFC)", wfc, onWifi)
+        Preference(t("Autoriser le multijoueur", "Allow multiplayer"), multiplayer, onMultiplayer)
+        Text(t("Autorise les réglages par ROM.", "Allows per-ROM multiplayer settings."))
+        if (multiplayer) Preference("Nintendo DS · Wiimmfi (Kaeru WFC)", wfc, onWifi)
         Text(t("Expérimental. Active Internet pour les jeux DS au prochain lancement. Le service tiers reçoit ton adresse IP et les données de connexion du jeu. Utilise uniquement des ROM de confiance.",
             "Experimental. Enables Internet for DS games on next launch. The third party receives your IP address and game connection data. Only use trusted ROMs."))
-        if (wfc) Text(t("Dans le jeu, ouvre les paramètres WFC et choisis le point d'accès melonDS avec DNS automatique. Si nécessaire, utilise 178.62.43.212. Puis rejoins tes amis depuis le jeu.",
+        if (multiplayer && wfc) Text(t("Dans le jeu, ouvre les paramètres WFC et choisis le point d'accès melonDS avec DNS automatique. Si nécessaire, utilise 178.62.43.212. Puis rejoins tes amis depuis le jeu.",
             "In the game, choose the melonDS access point in WFC settings with automatic DNS. Use 178.62.43.212 if needed. Then join friends in-game."))
         Preference(t("Jaquettes automatiques", "Automatic covers"), autoCovers, onCovers)
         Text(t("Mochi cherche les jaquettes manquantes sur Libretro. Les noms sont comparés sur le téléphone. Aucune ROM n’est envoyée.",

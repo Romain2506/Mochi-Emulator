@@ -81,6 +81,13 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${missing[@]}"
           fi
           chmod +x gradlew
+      - name: Create the disposable Android test signer
+        shell: bash
+        run: |
+          key="$RUNNER_TEMP/mochi-debug-test.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass android -keypass android \
+            -alias androiddebugkey -dname 'CN=Mochi Android CI' -keyalg RSA -keysize 2048 -validity 2
+          echo "MOCHI_CI_DEBUG_KEYSTORE=$key" >> "$GITHUB_ENV"
       - uses: github/codeql-action/init@v4
         with:
           languages: java-kotlin,c-cpp

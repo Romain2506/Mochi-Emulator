@@ -23,11 +23,19 @@ cat > "$fixture/AndroidManifest.xml" <<XML
 </manifest>
 XML
 "$tools/aapt2" link -I "$ANDROID_HOME/platforms/android-35/android.jar" --manifest "$fixture/AndroidManifest.xml" -o "$fixture/base.apk"
-"$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android "$fixture/base.apk"
+"$tools/apksigner" sign --ks "${MOCHI_CI_DEBUG_KEYSTORE:?Missing disposable test signer}" --ks-pass pass:android --key-pass pass:android "$fixture/base.apk"
 adb install "$fixture/base.apk" 2>&1 | tee smoke/baseline.txt
-adb shell run-as "$pkg" touch update-probe
+# Populate the private paths used by cartridge, quick and automatic saves before updating.
+id=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+adb shell run-as "$pkg" mkdir -p no_backup
+for suffix in .sav .mgba.state .mgba.state.2 .mgba.state.auto .mgba.state.png; do
+    printf 'Mochi update probe %s\n' "$suffix" | adb shell -T "run-as $pkg tee no_backup/$id$suffix" > "$fixture/$suffix"
+done
 adb install -r "$apk" 2>&1 | tee smoke/install.txt
-adb shell run-as "$pkg" ls update-probe
+for suffix in .sav .mgba.state .mgba.state.2 .mgba.state.auto .mgba.state.png; do
+    adb exec-out run-as "$pkg" cat "no_backup/$id$suffix" | cmp "$fixture/$suffix" -
+    printf 'Unchanged after update: %s\n' "$suffix"
+done | tee smoke/update-saves.txt
 adb shell dumpsys package "$pkg" > smoke/package.txt
 grep -F "primaryCpuAbi=x86_64" smoke/package.txt
 adb shell settings put system accelerometer_rotation 1

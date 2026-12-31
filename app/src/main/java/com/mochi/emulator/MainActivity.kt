@@ -50,6 +50,7 @@ private fun Mochi(library: RomLibrary) {
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     var volume by remember { mutableFloatStateOf(prefs.getFloat("volume", .7f)) }
     var haptics by remember { mutableStateOf(prefs.getBoolean("vibrate", true)) }
+    var multiplayer by remember { mutableStateOf(prefs.getBoolean("multiplayer", true)) }
     var wfc by remember { mutableStateOf(prefs.getBoolean("wfc", false)) }
     var stats by remember { mutableStateOf(prefs.getBoolean("fps", false)) }
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -160,7 +161,8 @@ private fun Mochi(library: RomLibrary) {
 
     MochiTheme(darkTheme = dark, themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
         val showSettings: @Composable (() -> Unit) -> Unit = { leaveSettings ->
-                        SettingsPage(t, volume, dark, haptics, stats, wfc,
+                        SettingsPage(t, volume, dark, haptics, stats, wfc, multiplayer,
+                            onMultiplayer = { multiplayer = it; prefs.edit().putBoolean("multiplayer", it).apply() },
                             onWifi = { wfc = it; prefs.edit().putBoolean("wfc", it).apply() },
                             onBack = leaveSettings,
                             onLanguage = { french = it; prefs.edit().putBoolean("fr", it).apply() },
@@ -203,7 +205,7 @@ private fun Mochi(library: RomLibrary) {
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onFavorite = { prefs.edit().putBoolean("star-" + it.id, !it.favorite).apply(); change++ },
                         onPlay = { launch(it, null) },
-                        onLink = { remote = false; pairing = true })
+                        onLink = { if (multiplayer) { remote = false; pairing = true } })
                 }
                 coverGame?.let { game ->
                     var query by remember(game.id) { mutableStateOf(game.title) }

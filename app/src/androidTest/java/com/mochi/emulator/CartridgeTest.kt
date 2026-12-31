@@ -227,7 +227,7 @@ class CartridgeTest {
         repeat(2) { library.import(uri) }
         assertEquals(1, library.list().count { it.title == "Probe" })
         fun tap(name: String) = ui.onNodeWithContentDescription(name).performClick()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             ui.onNodeWithContentDescription("Importer un dossier").performClick()
             ui.onNodeWithText("Choisir").assertExists()
             ui.onNodeWithText("Fermer").performClick()
@@ -247,8 +247,31 @@ class CartridgeTest {
             ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("Probe").assertExists()
             ui.onNodeWithText("Sauvegarde rapide").assertExists()
+            val landscape = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            scenario.onActivity { it.requestedOrientation = landscape }
+            ui.waitUntil(10000) {
+                val save = ui.onAllNodesWithText("Sauvegarde rapide").fetchSemanticsNodes().singleOrNull()
+                val multiplayer = ui.onAllNodesWithText("Multijoueur").fetchSemanticsNodes().singleOrNull()
+                save != null && multiplayer != null && save.boundsInRoot.right < multiplayer.boundsInRoot.left
+            }
+            scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+            ui.onNodeWithText("Multijoueur").performScrollTo().performClick()
+            ui.onNodeWithText("Activer pour cette ROM").assertIsOn().performClick()
+            ui.onNodeWithText("Activer pour cette ROM").assertIsOff().performClick()
+            ui.onNodeWithText("Fermer").performClick()
             ui.onNodeWithText("Modifier les commandes").performScrollTo().performClick()
             ui.onNodeWithText("Taille des commandes", substring = true).assertExists()
+            ui.onNodeWithText("Cette ROM").performScrollTo().performClick()
+            ui.onNodeWithText("Touches visibles · 5/5").performScrollTo().performClick()
+            ui.onNodeWithText("A").performScrollTo().performClick()
+            ui.onNodeWithText("Touches visibles · 4/5").assertExists()
+            ui.onNodeWithText("Tous · GB").performScrollTo().performClick()
+            ui.onNodeWithText("Touches visibles · 5/5").assertExists()
+            ui.onNodeWithText("Cette ROM").performScrollTo().performClick()
+            ui.onNodeWithText("Touches visibles · 4/5").assertExists()
+            ui.onNodeWithText("Tout réafficher").performScrollTo().performClick()
+            ui.onNodeWithText("Touches visibles · 5/5").assertExists()
+            ui.onNodeWithText("Tous · GB").performScrollTo().performClick()
             ui.onNodeWithText("Réinitialiser").performScrollTo().performClick()
             ui.onNodeWithText("Vitesse ×2").performScrollTo().performClick()
             ui.onNodeWithText("Capture").performScrollTo().performClick()

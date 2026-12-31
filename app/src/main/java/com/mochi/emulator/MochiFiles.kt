@@ -44,7 +44,7 @@ internal class MochiFiles(private val context: Context) {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: Docs.getTreeDocumentId(tree).substringAfterLast('/').substringAfterLast(':')
         val home = if (selected.equals("Mochi Emulator", ignoreCase = true)) base else directory(base, "Mochi Emulator")
-        for (dir in listOf("ROMs", "Saves", "Captures")) directory(home, dir)
+        for (dir in listOf("ROMs", "Saves", "Captures", "Parametres")) directory(home, dir)
         resolver.takePersistableUriPermission(tree, flags)
         val old = root
         prefs.edit().putString("mochiTree", home.toString()).apply()
@@ -103,6 +103,19 @@ internal class MochiFiles(private val context: Context) {
                 }
             }
         }
+    }
+
+    fun writeSettings(data: String) {
+        val home = root ?: return
+        val folder = directory(home, "Parametres")
+        val key = "settingsBackup/$home"
+        val known = prefs.getString(key, null)?.let(Uri::parse)
+        val existing = known?.takeIf {
+            resolver.query(it, arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { c -> c.moveToFirst() } == true
+        }
+        val target = existing ?: requireNotNull(Docs.createDocument(resolver, folder, "application/json", "mochi-settings.json"))
+        prefs.edit().putString(key, target.toString()).apply()
+        requireNotNull(resolver.openOutputStream(target, "wt")).use { it.write(data.toByteArray(Charsets.UTF_8)) }
     }
 
     fun syncExisting() {
@@ -164,8 +177,8 @@ internal fun StorageSettings(t: Labels, introductory: Boolean = false, done: () 
     Text(t("À la racine du téléphone, crée « Mochi Emulator » dans Fichiers puis sélectionne ce dossier. Tu peux aussi choisir Documents pour le créer automatiquement.",
         "Create “Mochi Emulator” at the top level of internal storage in Files and select it here. Or choose Documents for automatic setup."),
         style = MaterialTheme.typography.bodySmall)
-    if (!introductory) Text(t("Mochi crée ROMs, Saves et Captures. Relance l’import après avoir ajouté des jeux.",
-        "Mochi creates ROMs, Saves and Captures. Scan again after adding games."))
+    if (!introductory) Text(t("Mochi crée ROMs, Saves, Captures et Parametres. Relance l’import après avoir ajouté des jeux.",
+        "Mochi creates ROMs, Saves, Captures and Parametres. Scan again after adding games."))
     androidx.compose.foundation.layout.Row {
         OutlinedButton(enabled = !busy, onClick = { picker.launch(null) }) {
             Text(if (enabled) t("Changer de dossier", "Change folder") else t("Choisir le dossier", "Choose folder"))

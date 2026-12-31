@@ -48,6 +48,15 @@ android {
     }
 
     signingConfigs {
+        System.getenv("MOCHI_CI_DEBUG_KEYSTORE")?.let { path ->
+            getByName("debug") {
+                storeFile = file(path)
+                storeType = "PKCS12"
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         create("release") {
             System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { storeFile = file(it) }
             storePassword = System.getenv("KEYSTORE_PASSWORD")

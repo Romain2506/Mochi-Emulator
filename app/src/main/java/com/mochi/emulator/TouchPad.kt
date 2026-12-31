@@ -21,6 +21,7 @@ internal class TouchPad(context: Context, private val session: Playback, private
     var options = PadOptions()
         set(value) {
             if (value == field) return
+            if (value.hidden != field.hidden) update(0)
             field = value
             layoutKeys()
         }
@@ -38,7 +39,9 @@ internal class TouchPad(context: Context, private val session: Playback, private
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = layoutKeys()
 
     private fun layoutKeys() {
-        keys = padKeys(session.game.type, side, width, height, options.size, options.swap, options.combo, options.layout, options.bottomRow)
+        fun generate(layout: Map<String, Placement>) = padKeys(session.game.type, side, width, height,
+            options.size, options.swap, options.combo, layout, options.bottomRow, options.hidden)
+        keys = resolveKeys(generate(options.layout), width, height) { generate(emptyMap()) }
         invalidate()
     }
 
@@ -113,7 +116,7 @@ internal class TouchPad(context: Context, private val session: Playback, private
                     val current = keys.first { it.id == key.id }
                     val p = Placement(current.x / width, current.y / height, size)
                     val proposed = padKeys(session.game.type, side, width, height, options.size, options.swap,
-                        options.combo, options.layout + (key.id to p), options.bottomRow).first { it.id == key.id }
+                        options.combo, options.layout + (key.id to p), options.bottomRow, options.hidden).first { it.id == key.id }
                     val fits = keys.none { it.id != key.id && proposed.overlaps(it) }
                     if (fits) edit.place(key.id, proposed.x / width, proposed.y / height, size)
                     fits

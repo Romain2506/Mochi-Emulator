@@ -36,7 +36,6 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var paused by remember { mutableStateOf(false) }
-    var muted by remember { mutableStateOf(volume == 0f) }
     var ready by remember { mutableStateOf(false) }
     var fps by remember { mutableIntStateOf(0) }
     val session = remember {
@@ -81,12 +80,14 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     var level by remember { mutableFloatStateOf(volume) }
     LaunchedEffect(volume) {
         level = volume
-        muted = volume == 0f
         session.volume = volume
     }
     val prefs = remember { RomLibrary(context.applicationContext).prefs }
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val profile = game.type + (if (landscape) "-wide" else "-tall") + if (peer == null) "" else "-pair"
+    val sharedProfile = game.type + (if (landscape) "-wide" else "-tall") + if (peer == null) "" else "-pair"
+    val privateProfile = "$sharedProfile-rom-${game.id}"
+    var perGame by remember(privateProfile) { mutableStateOf(prefs.getBoolean("use-$privateProfile", false)) }
+    val profile = if (perGame) privateProfile else sharedProfile
     var savedPad by remember(profile) { mutableStateOf(PadOptions.read(prefs, profile)) }
     var editor by remember(profile) { mutableStateOf<PadEditor?>(null) }
     val pad = editor?.draft ?: savedPad
@@ -169,38 +170,72 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
             if (editing != null) EditBar(editing, t, { editor = null }) {
                 saveOptions(editing.draft)
                 editor = null
-            } else Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                    if (offline && pad.fast) Shortcut(Icons.Default.FastForward, t("Vitesse ×2", "Double speed"), ready, speed) { turbo(!speed) }
-                    if (pad.capture) Shortcut(Icons.Default.PhotoCamera, t("Capture", "Screenshot"), ready) { capture() }
-                }
-                FilledTonalButton(enabled = ready, onClick = { backAt = 0L; showMenu(true) }, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(Icons.Default.Menu, null)
-                    Spacer(Modifier.width(8.dp))
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Menu", maxLines = 1)
-                        if (showFps) Text("$fps FPS", style = MaterialTheme.typography.labelSmall)
+            } else BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val size = pad.shortcutSize.dp
+                val shown = pad.shortcuts(offline)
+                val menuWidth = 116.dp
+                val lines = mutableListOf(mutableListOf<String>())
+                var used = 0.dp
+                for (id in shown) {
+                    val required = if (id == "menu") menuWidth else size
+                    if (used > 0.dp && used + required > maxWidth) {
+                        lines.add(mutableListOf())
+                        used = 0.dp
                     }
-                    if (speed) Text("×2", Modifier.padding(start = 4.dp), color = Color(0xffffad95))
+                    lines.last().add(id)
+                    used += required
                 }
-                Row(Modifier.weight(1f)) {
-                    if (offline && pad.save) Shortcut(Icons.Default.Save, t("Sauver", "Save"), ready) { session.submit(Command.Slot(session.activeSlot, false)) }
-                    if (pad.pause) Shortcut(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                        if (paused) t("Reprendre", "Resume") else "Pause", ready) { togglePause() }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    for (line in lines) Row(Modifier.height(maxOf(size, 56.dp)), verticalAlignment = Alignment.CenterVertically) {
+                        for (id in line) when (id) {
+                            "menu" -> FilledTonalButton(
+                                enabled = ready, onClick = { backAt = 0L; showMenu(true) },
+                                modifier = Modifier.width(menuWidth), contentPadding = PaddingValues(horizontal = 6.dp)
+                            ) {
+                                Icon(Icons.Default.Menu, null)
+                                Spacer(Modifier.width(4.dp))
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("Menu", maxLines = 1)
+                                    if (showFps) Text("$fps FPS", style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (speed) Text("×2", Modifier.padding(start = 4.dp), color = Color(0xffffad95))
+                            }
+                            "fast" -> Shortcut(size, Icons.Default.FastForward, t("Vitesse ×2", "Double speed"), ready, speed) { turbo(!speed) }
+                            "capture" -> Shortcut(size, Icons.Default.PhotoCamera, t("Capture", "Screenshot"), ready) { capture() }
+                            "save" -> Shortcut(size, Icons.Default.Save, t("Sauver", "Save"), ready) {
+                                session.submit(Command.Slot(session.activeSlot, false))
+                            }
+                            "load" -> Shortcut(size, Icons.Default.Restore, t("Charger la plus récente", "Load latest"), ready) {
+                                session.submit(Command.Latest)
+                            }
+                            "pause" -> Shortcut(size, if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                if (paused) t("Reprendre", "Resume") else "Pause", ready) { togglePause() }
+                        }
+                    }
                 }
             }
         }
     }
 
-    if (menu && editor == null) PlayerMenu(t, session, offline, paused, level, muted, speed, pad,
+    if (menu && editor == null) PlayerMenu(t, session, offline, paused, level, speed, pad,
         close = { showMenu(false) }, pause = { togglePause() }, quit = onExit,
         capture = ::capture,
-        volume = { value, mute ->
+        volume = { value ->
             level = value
-            muted = mute
-            session.volume = if (mute) 0f else value
+            session.volume = value
         },
         turbo = ::turbo,
+        perGame = perGame,
+        chooseProfile = { specific ->
+            if (specific && !prefs.contains("padSize-$privateProfile")) savedPad.store(prefs, privateProfile)
+            prefs.edit().putBoolean("use-$privateProfile", specific).apply()
+            perGame = specific
+        },
+        publishProfile = {
+            savedPad.store(prefs, sharedProfile)
+            prefs.edit().putBoolean("use-$privateProfile", false).apply()
+            perGame = false
+        },
         settings = settings, customize = ::saveOptions, arrange = { backAt = 0L; editor = PadEditor(savedPad) },
         dismiss = {
             if (backAt > 0 && android.os.SystemClock.elapsedRealtime() - backAt < 1600L) onExit()
@@ -209,11 +244,11 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
 }
 
 @Composable
-private fun Shortcut(icon: ImageVector, label: String, ready: Boolean, active: Boolean = false, action: () -> Unit) {
-    FilledTonalIconButton(onClick = action, enabled = ready,
+private fun Shortcut(size: androidx.compose.ui.unit.Dp, icon: ImageVector, label: String, ready: Boolean, active: Boolean = false, action: () -> Unit) {
+    FilledTonalIconButton(onClick = action, enabled = ready, modifier = Modifier.size(size).padding(2.dp),
         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor =
             if (active) Color(0xff563e93) else Color(0xff24293c))) {
-        Icon(icon, label, tint = if (!ready) Color.Gray else if (active) Color(0xffcbb7ff) else Color.White)
+        Icon(icon, label, Modifier.size(size * .5f), tint = if (!ready) Color.Gray else if (active) Color(0xffcbb7ff) else Color.White)
     }
 }
 
@@ -251,6 +286,12 @@ private fun EditBar(editor: PadEditor, t: Labels, cancel: () -> Unit, save: () -
             Text("$name · ${(size * 100).roundToInt()} %", Modifier.weight(1f), color = Color(0xffffb49c),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
             IconButton(onClick = { resize(.1f) }) { Icon(Icons.Default.Add, t("Agrandir", "Enlarge"), tint = Color.White) }
+            IconButton(onClick = {
+                editor.draft = if (id == editor.draft.combo) editor.draft.copy(combo = "")
+                    else editor.draft.copy(hidden = editor.draft.hidden + id)
+                editor.selected = ""
+                editor.resize = null
+            }) { Icon(Icons.Default.VisibilityOff, t("Masquer la touche", "Hide control"), tint = Color.White) }
         }
         IconButton(onClick = save) { Icon(Icons.Default.Check, t("Valider", "Confirm"), tint = Color(0xff8be1c9)) }
     }

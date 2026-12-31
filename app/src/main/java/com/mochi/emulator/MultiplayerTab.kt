@@ -55,7 +55,8 @@ internal fun MultiplayerTab(t: Labels, games: List<Cartridge>, link: () -> Unit,
     val prefs = remember { RomLibrary(context.applicationContext).prefs }
     var revision by remember { mutableIntStateOf(0) }
     var catalog by remember { mutableStateOf(false) }
-    val wifi = prefs.getBoolean("wfc", false)
+    val multiplayer = prefs.getBoolean("multiplayer", true)
+    val wifi = multiplayer && prefs.getBoolean("wfc", false)
     fun browse(path: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wiimmfi.de/$path"))
         // Open a browser-managed Custom Tab when supported.
@@ -72,7 +73,7 @@ internal fun MultiplayerTab(t: Labels, games: List<Cartridge>, link: () -> Unit,
                     Text(t("Jouer ensemble", "Play together"), style = MaterialTheme.typography.headlineSmall)
                     Text(t("GB et GBC sur un téléphone, par Bluetooth ou sur le réseau. GBA sur deux appareils avec les jeux compatibles SIO Multi.",
                         "GB and GBC on one phone, Bluetooth or network. GBA on two devices for SIO Multi games."))
-                    Button(onClick = link, enabled = games.any { it.type != "nds" && prefs.getBoolean("online-" + it.id, true) }) {
+                    Button(onClick = link, enabled = multiplayer && games.any { it.type != "nds" && prefs.getBoolean("online-" + it.id, true) }) {
                         Text(t("Connecter deux joueurs", "Connect two players"))
                     }
                 }
@@ -114,7 +115,7 @@ internal fun MultiplayerTab(t: Labels, games: List<Cartridge>, link: () -> Unit,
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (game.cover != null) AsyncImage(game.cover, null, Modifier.size(44.dp, 52.dp))
                         Text(game.title, Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
-                        Switch(enabled, { prefs.edit().putBoolean(option, it).apply(); revision++ })
+                        Switch(enabled, { prefs.edit().putBoolean(option, it).apply(); revision++ }, enabled = multiplayer)
                     }
                     if (ds) {
                         Text("DS · $code\n" + support(code, t), style = MaterialTheme.typography.bodySmall)

@@ -3,6 +3,27 @@ package com.mochi.emulator
 import org.junit.Test
 
 class PadLayoutTest {
+    @get:org.junit.Rule val tmp = org.junit.rules.TemporaryFolder()
+
+    @Test fun shortcutsAndLatestSnapshot() {
+        check(shortcutOrder("load,load,missing,save").take(2) == listOf("load", "save"))
+        check(shortcutOrder("load,load,missing,save").toSet() == defaultShortcuts.toSet())
+        check(shortcutOrder("") == defaultShortcuts)
+        val quick = tmp.newFile("quick")
+        val auto = tmp.newFile("auto")
+        val numbered = tmp.newFile("2")
+        val files = listOf(quick, numbered, auto)
+        check(latestSnapshot(files) == null)
+        quick.writeText("a")
+        check(quick.setLastModified(100000))
+        check(latestSnapshot(files) == quick)
+        auto.writeText("b")
+        check(auto.setLastModified(200000))
+        check(latestSnapshot(files) == auto)
+        numbered.writeText("c")
+        check(latestSnapshot(files) == numbered)
+    }
+
     @Test fun continuousDirectionsAndDeadZone() {
         val cross = PadKey("D", 0, 100f, 100f, 80f, 80f)
         check(cross.input(103f, 104f) == 0)
@@ -48,6 +69,22 @@ class PadLayoutTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test fun hidingAndRestoringKeepsInputSeparate() {
+        for (type in listOf("gb", "gbc", "gba", "nds")) {
+            val names = controlNames(type).toSet()
+            fun generate(hidden: Set<String>, layout: Map<String, Placement> = emptyMap()) =
+                padKeys(type, Side.BOTH, 360, 248, 1f, false, "", layout, hidden = hidden)
+            val original = generate(emptySet())
+            check(original.map { it.id }.toSet() == names)
+            check(generate(names).isEmpty())
+            for (name in names) check(generate(setOf(name)) == original.filterNot { it.id == name })
+            val same = Placement(.75f, .65f, 1f)
+            val restored = resolveKeys(generate(emptySet(), mapOf("B" to same, "A" to same)), 360, 248) { original }
+            check(restored.map { it.id }.toSet() == names)
+            check(restored.none { a -> restored.any { b -> a.id != b.id && a.overlaps(b) } })
         }
     }
 

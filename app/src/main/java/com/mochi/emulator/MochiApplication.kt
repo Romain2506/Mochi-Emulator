@@ -5,8 +5,10 @@ import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
 class MochiApplication : Application() {
+    private lateinit var settingsBackup: SettingsBackup
+
     override fun onCreate() {
         super.onCreate()
-        // Initialize any global configuration here
+        settingsBackup = SettingsBackup(this)
     }
 }

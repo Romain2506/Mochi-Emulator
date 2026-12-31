@@ -33,6 +33,7 @@ internal sealed interface Command {
     data class Export(val uri: Uri?) : Command
     data class Import(val uri: Uri) : Command
     data class DeleteSlot(val number: Int) : Command
+    data object Latest : Command
     data object ResumeAuto : Command
     data class Slot(val number: Int, val restore: Boolean) : Command
     data class SetCheats(val codes: List<String>) : Command
@@ -113,7 +114,7 @@ internal class Playback(
         return file.takeIf { target.isFile && it.isFile && it.lastModified() >= target.lastModified() }
     }
     private val cheatPolicy = SaveCheatPolicy(ram)
-    private val wfcRequested = ds && RomLibrary(context).prefs.run { getBoolean("wfc", false) && getBoolean("online-" + game.id, true) }
+    private val wfcRequested = ds && RomLibrary(context).prefs.run { getBoolean("multiplayer", true) && getBoolean("wfc", false) && getBoolean("online-" + game.id, true) }
     val offline = peer == null && cable == null && !wfcRequested
     private val paint = Paint().apply { isFilterBitmap = false }
     private val rect = Rect()
@@ -266,6 +267,11 @@ internal class Playback(
                     files.mirror(game, png, remove = true)
                     check(!png.exists() || png.delete())
                     signal(Event.DELETED)
+                }
+                Command.Latest -> {
+                    check(offline)
+                    val target = latestSnapshot((0..3).map(::slot) + autoFile)
+                    if (target == null) signal(Event.NO_STATE) else restoreState(target)
                 }
                 Command.ResumeAuto -> if (offline) restoreState(autoFile) else signal(Event.SAVE_ERROR)
                 is Command.Slot -> {

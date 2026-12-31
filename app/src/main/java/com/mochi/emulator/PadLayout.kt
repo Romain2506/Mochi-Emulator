@@ -3,6 +3,14 @@ package com.mochi.emulator
 import kotlin.math.abs
 import kotlin.math.min
 
+internal val defaultShortcuts = listOf("fast", "capture", "menu", "save", "pause", "load")
+
+internal fun shortcutOrder(raw: String): List<String> =
+    (raw.split(',').filter { it in defaultShortcuts } + defaultShortcuts).distinct()
+
+internal fun latestSnapshot(files: List<java.io.File>) =
+    files.filter { it.isFile && it.length() > 0L }.maxByOrNull { it.lastModified() }
+
 internal enum class Side { LEFT, RIGHT, BOTH }
 internal data class Placement(val x: Float, val y: Float, val size: Float)
 
@@ -59,8 +67,17 @@ internal fun combos(type: String) = buildList {
     add("S+S")
 }
 
+internal fun controlNames(type: String) = buildList {
+    add("D")
+    addAll(listOf("A", "B"))
+    if (type == "nds") addAll(listOf("X", "Y"))
+    if (type == "gba" || type == "nds") addAll(listOf("L", "R"))
+    addAll(listOf("SELECT", "START"))
+}
+
 internal fun padKeys(type: String, side: Side, w: Int, h: Int, scale: Float, swap: Boolean,
-    combo: String, layout: Map<String, Placement>, bottomRow: Boolean = false): List<PadKey> = buildList {
+    combo: String, layout: Map<String, Placement>, bottomRow: Boolean = false,
+    hidden: Set<String> = emptySet()): List<PadKey> = buildList {
     if (w <= 0 || h <= 0) return@buildList
     val span = if (side == Side.BOTH) w / 2f else w.toFloat()
     val shoulder = type == "gba" || type == "nds"
@@ -76,6 +93,7 @@ internal fun padKeys(type: String, side: Side, w: Int, h: Int, scale: Float, swa
             swap && name == "B" -> "A"
             else -> name
         }
+        if (id in hidden) return
         val p = layout[id]
         val factor = p?.size ?: 1f
         val halfWidth = min(rx * factor, w * .5f)
@@ -110,4 +128,32 @@ internal fun padKeys(type: String, side: Side, w: Int, h: Int, scale: Float, swa
             key("A", x + unit * 2.08f, middle - unit, r * 1.68f)
         }
     }
+}
+
+// A restored key's original space may have been used while it was hidden.
+// Resolve collisions for display only. Keep the saved placements intact.
+internal fun resolveKeys(keys: List<PadKey>, w: Int, h: Int, fallback: () -> List<PadKey>): List<PadKey> {
+    if (keys.indices.none { i -> (0 until i).any { keys[i].overlaps(keys[it]) } }) return keys
+    val placed = mutableListOf<PadKey>()
+    for (key in keys.sortedByDescending { it.rx * it.ry }) {
+        if (placed.none { it.overlaps(key) }) {
+            placed.add(key)
+            continue
+        }
+        var best: PadKey? = null
+        var distance = Float.MAX_VALUE
+        for (x in 0..20) for (y in 0..20) {
+            val px = key.rx + (w - 2 * key.rx) * (x / 20f)
+            val py = key.ry + (h - 2 * key.ry) * (y / 20f)
+            val d = (px - key.x) * (px - key.x) + (py - key.y) * (py - key.y)
+            if (d >= distance) continue
+            val candidate = key.copy(x = px, y = py)
+            if (placed.none { it.overlaps(candidate) }) {
+                best = candidate
+                distance = d
+            }
+        }
+        placed.add(best ?: return fallback())
+    }
+    return placed
 }
