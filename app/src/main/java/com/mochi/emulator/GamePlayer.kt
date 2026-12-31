@@ -130,7 +130,12 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     val skin = remember(game.id) { context.skin(prefs, prefs.skinKey(game)) }
     CompositionLocalProvider(LocalPad provides pad, LocalEditor provides editor, LocalSkin provides skin) {
         Box(Modifier.fillMaxSize().background(Color(skin.base))) {
-            SkinBackground(skin, Modifier.matchParentSize())
+            if (landscape || peer != null || skin.image != null) {
+                SkinBackground(skin, Modifier.matchParentSize())
+            } else {
+                // Keep the illustration below the game surface in portrait.
+                SkinBackground(skin, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.53f))
+            }
         }
         Column(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -194,6 +199,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                         for (id in line) when (id) {
                             "menu" -> FilledTonalButton(
                                 enabled = ready, onClick = { backAt = 0L; showMenu(true) },
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(skin.keys), contentColor = Color.White),
                                 modifier = Modifier.width(menuWidth), contentPadding = PaddingValues(horizontal = 6.dp)
                             ) {
                                 Icon(Icons.Default.Menu, null)
@@ -202,7 +208,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                                     Text("Menu", maxLines = 1)
                                     if (showFps) Text("$fps FPS", style = MaterialTheme.typography.labelSmall)
                                 }
-                                if (speed) Text("×2", Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                if (speed) Text("×2", Modifier.padding(start = 4.dp), color = Color.White)
                             }
                             "fast" -> Shortcut(size, Icons.Default.FastForward, t("Vitesse ×2", "Double speed"), ready, speed) { turbo(!speed) }
                             "capture" -> Shortcut(size, Icons.Default.PhotoCamera, t("Capture", "Screenshot"), ready) { capture() }

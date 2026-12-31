@@ -127,17 +127,31 @@ internal fun MochiHome(t: Labels, games: List<Cartridge>, name: String, onGames:
                 "GB, GBC, GBA and DS · To import a folder, open Games and tap the folder + icon."),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (games.size > 1 && prefs.getBoolean("showRandom", true)) TextButton({ onPlay(games.random()) }, Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Casino,null)
-            Spacer(Modifier.width(8.dp))
-            Text(t("Surprends-moi","Surprise me"))
-        }
     }
     if (captures) CaptureGallery(t) { captures = false }
-    if (stats) AlertDialog(onDismissRequest = { stats = false }, title = { Text(t("Bibliothèque", "Library")) },
-        text = { Text(t("${games.size} jeux • ${games.count { it.played > 0 }} joués • ${games.count { it.favorite }} favoris",
-            "${games.size} games • ${games.count { it.played > 0 }} played • ${games.count { it.favorite }} favourites")) },
-        confirmButton = { TextButton({ stats = false }) { Text(t.close) } })
+    if (stats) {
+        val ranked = games.map { it to prefs.getLong("time-" + it.id, 0) }.sortedByDescending { it.second }
+        AlertDialog(onDismissRequest = { stats = false }, title = { Text(t("Temps de jeu","Playtime")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(duration(ranked.sumOf { it.second }), style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black)
+                    Text(t("Classement des jeux","Most played"), style = MaterialTheme.typography.titleMedium)
+                    if (ranked.none { it.second > 0 }) Text(t("Le compteur démarre à ta prochaine partie.", "Tracking starts with your next game."))
+                    ranked.filter { it.second > 0 }.forEachIndexed { index, (cart, time) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text((index + 1).toString(), fontWeight = FontWeight.Bold)
+                            GameArt(cart, Modifier.size(42.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(cart.displayName, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                LinearProgressIndicator(progress = { time.toFloat() / ranked.first().second }, modifier = Modifier.fillMaxWidth())
+                            }
+                            Text(duration(time), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }, confirmButton = { TextButton({ stats = false }) { Text(t.close) } })
+    }
 }
 
 @Composable

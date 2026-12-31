@@ -193,6 +193,7 @@ fun MochiTheme(
     darkTheme: Boolean = true,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     accentColor: Int? = null,
+    systemPalette: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val baseScheme = when {
@@ -205,7 +206,12 @@ fun MochiTheme(
     val darkPalette = themeMode == ThemeMode.AMOLED || themeMode == ThemeMode.DARK ||
         themeMode == ThemeMode.SYSTEM && darkTheme
     val accent = accentColor?.let { Color(it) }
-    val colorScheme = if (accent == null) baseScheme else {
+    val colorScheme = if (systemPalette && android.os.Build.VERSION.SDK_INT >= 31) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val dynamic = if (darkPalette) androidx.compose.material3.dynamicDarkColorScheme(ctx)
+            else androidx.compose.material3.dynamicLightColorScheme(ctx)
+        if (themeMode == ThemeMode.AMOLED) dynamic.copy(background = Color.Black, surface = Color.Black) else dynamic
+    } else if (accent == null) baseScheme else {
         val ink = Color(0xff371634)
         val blush = Color(0xfffff2f7)
         val night = Color(0xff221823)
@@ -216,6 +222,7 @@ fun MochiTheme(
             onBackground = if (darkPalette) blush else ink,
             onSurface = if (darkPalette) blush else ink,
             onSurfaceVariant = if (darkPalette) Color(0xffe6c8dc) else Color(0xff67465e),
+            surfaceContainerLow = if (darkPalette) Color(0xff291e30) else Color(0xfffff8fa),
             surfaceContainer = if (darkPalette) Color(0xff342339) else Color(0xffffe3ee),
             surfaceContainerHigh = if (darkPalette) Color(0xff432d48) else Color(0xffffebf2),
             surfaceContainerHighest = if (darkPalette) Color(0xff503858) else Color(0xfff6dffa),

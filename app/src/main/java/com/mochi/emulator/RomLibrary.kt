@@ -53,6 +53,13 @@ internal class RomLibrary(internal val context: Context) {
     private val dir = File(context.noBackupFilesDir, "cartridges")
     val prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
 
+    fun removeCopy(game: Cartridge): Boolean {
+        require(game.id.matches(Regex("[a-f0-9]{64}")) && game.type in RomFormat.limits)
+        val file = File(dir, game.id + "." + game.type)
+        require(file == game.file && file.canonicalFile.parentFile == dir.canonicalFile)
+        return file.isFile && file.delete()
+    }
+
     fun list(): List<Cartridge> = dir.listFiles().orEmpty().filter {
         it.isFile && it.extension in RomFormat.limits && it.nameWithoutExtension.matches(Regex("[a-f0-9]{64}"))
     }.map {

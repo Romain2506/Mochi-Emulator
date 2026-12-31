@@ -92,7 +92,17 @@ internal class TouchPad(context: Context, private val session: Playback, private
                 arrow("▶", d, 0f, 16)
             } else {
                 val corner = if (skin.square) r * .34f else r
+                val face = paint.color
+                val depth = if (down) 0f else r * .105f
+                paint.color = 0x580e081c
+                canvas.drawRoundRect(x-k.rx, y-r+depth, x+k.rx, y+r+depth, corner, corner, paint)
+                paint.color = face
                 canvas.drawRoundRect(x-k.rx, y-r, x+k.rx, y+r, corner, corner, paint)
+                paint.style = android.graphics.Paint.Style.STROKE
+                paint.strokeWidth = r * .045f
+                paint.color = 0x38ffffff
+                canvas.drawRoundRect(x-k.rx, y-r, x+k.rx, y+r, corner, corner, paint)
+                paint.style = android.graphics.Paint.Style.FILL
                 val size = if (k.id.length == 1) r * .94f else min(r * .82f, k.rx * 2.45f / k.id.length)
                 label(canvas, k.id, x, y, size, ink)
             }

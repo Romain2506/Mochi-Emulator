@@ -347,6 +347,15 @@ internal class Playback(
         var last = System.nanoTime()
         var deadline = last
         var savedAt = last
+        val prefs = RomLibrary(context).prefs
+        var startedAt = 0L
+        fun recordTime(now: Long) {
+            if (startedAt == 0L) return
+            val elapsed = (now - startedAt) / 1_000_000L
+            val key = "time-" + game.id
+            if (elapsed > 0 && prefs.getBoolean("trackTime", true)) prefs.edit().putLong(key, prefs.getLong(key, 0) + elapsed).apply()
+            startedAt = 0L
+        }
         var played = 0L
         var interacted = false
         var dirty = false
@@ -365,6 +374,7 @@ internal class Playback(
                 if (imported) break
                 if (background) checkpoint()
                 if (paused || background || displays.get(0) == null) {
+                    recordTime(System.nanoTime())
                     if (!waiting) {
                         track?.pause()
                         track?.flush()
@@ -419,6 +429,11 @@ internal class Playback(
                     signal(Event.STARTED)
                 }
                 val now = System.nanoTime()
+                if (startedAt == 0L) startedAt = now
+                if (now - startedAt >= 15_000_000_000L) {
+                    recordTime(now)
+                    startedAt = now
+                }
                 skipNext = fast && !skipNext
                 if (now - last >= 1_000_000_000L) {
                     fps = (frames * 1_000_000_000L / (now - last)).toInt()
@@ -434,6 +449,7 @@ internal class Playback(
                 LockSupport.parkNanos(deadline - System.nanoTime())
             }
         } finally {
+            recordTime(System.nanoTime())
             track?.release()
             flushRam()
             if (closed) checkpoint()

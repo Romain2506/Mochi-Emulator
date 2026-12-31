@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.unit.dp
 
 internal data class DsProfile(val name: String, val message: String, val month: Int, val day: Int, val color: Int, val language: Int) {
@@ -32,8 +36,22 @@ internal fun ProfileEditor(t: Labels, prefs: SharedPreferences) {
             .putInt("ds-month", next.month).putInt("ds-day", next.day)
             .putInt("ds-color", next.color).putInt("ds-language", next.language).apply()
     }
-    Text(t("Les jeux DS peuvent lire ce profil dans le firmware. Les changements prennent effet au prochain lancement du jeu.",
-        "DS games can read this profile from the firmware. Changes take effect next time you launch a game."))
+    val shades = listOf(0xff9296a0,0xffa45a39,0xffe7374d,0xffff91b6,0xffff873c,0xffffd859,0xffc7ea57,0xff50c65c,
+        0xff177856,0xff40cebe,0xff76d2fa,0xff3976ef,0xff314683,0xff8056cf,0xff983d81,0xffec50ad)
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(shape = androidx.compose.foundation.shape.CircleShape, color = Color(shades[profile.color])) {
+                Icon(Icons.Default.Person, null, Modifier.size(58.dp).padding(10.dp), tint = Color(0xff29182a))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(profile.name.ifBlank { "Mochi" }, style = MaterialTheme.typography.headlineSmall)
+                Text(profile.message.ifBlank { t("Profil de la console", "Console profile") })
+            }
+        }
+    }
+    Text(t("Les jeux DS liront ce profil au prochain lancement.", "DS games read this profile on launch."),
+        style = MaterialTheme.typography.bodyMedium)
     OutlinedTextField(profile.name, { save(profile.copy(name = dsText(it, 10))) }, Modifier.fillMaxWidth(),
         singleLine = true, label = { Text(t("Pseudo", "Nickname")) })
     val months = java.text.DateFormatSymbols(if (t.french) java.util.Locale.FRENCH else java.util.Locale.ENGLISH).months.take(12)
@@ -47,7 +65,20 @@ internal fun ProfileEditor(t: Labels, prefs: SharedPreferences) {
         "Vert foncé", "Turquoise", "Bleu ciel", "Bleu", "Bleu marine", "Violet", "Prune", "Fuchsia")
         else listOf("Gray", "Brown", "Red", "Pink", "Orange", "Yellow", "Lime", "Green", "Dark green",
             "Teal", "Sky blue", "Blue", "Navy", "Purple", "Plum", "Fuchsia")
-    SelectOption(t("Couleur préférée", "Favourite colour"), colors, profile.color) { save(profile.copy(color = it)) }
+    Text(t("Couleur préférée", "Favourite colour") + " · " + colors[profile.color], style = MaterialTheme.typography.titleMedium)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = (maxWidth / 48.dp).toInt().coerceIn(1, 8)
+        Column {
+            shades.indices.chunked(columns).forEach { group ->
+                Row {
+                    for (i in group) IconButton({ save(profile.copy(color = i)) }) {
+                        Icon(if (profile.color == i) Icons.Default.CheckCircle else Icons.Default.Circle,
+                            colors[i], Modifier.size(34.dp), tint = Color(shades[i]))
+                    }
+                }
+            }
+        }
+    }
     SelectOption(t("Langue de la console", "Console language"), listOf("日本語", "English", "Français", "Deutsch", "Italiano", "Español"),
         profile.language) { save(profile.copy(language = it)) }
     OutlinedTextField(profile.message, { save(profile.copy(message = dsText(it, 26))) }, Modifier.fillMaxWidth(),
@@ -59,7 +90,13 @@ internal fun ProfileEditor(t: Labels, prefs: SharedPreferences) {
 internal fun SelectOption(title: String, items: List<String>, index: Int, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton({ expanded = true }, Modifier.fillMaxWidth()) { Text("$title · ${items[index]}") }
+        Surface({ expanded = true }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(items[index], style = MaterialTheme.typography.titleMedium)
+                Icon(Icons.Default.ArrowDropDown, null)
+            }
+        }
         DropdownMenu(expanded, { expanded = false }) {
             items.forEachIndexed { at, label ->
                 DropdownMenuItem(text = { Text(label) }, onClick = { expanded = false; onSelect(at) })

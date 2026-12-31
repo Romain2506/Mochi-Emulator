@@ -59,6 +59,7 @@ private fun Mochi(library: RomLibrary, setLightBars: (Boolean) -> Unit) {
     val t = remember(french) { Labels(french) }
     var theme by remember { mutableStateOf(mochiModes.firstOrNull { it.name == prefs.getString("theme", null) }
         ?: if (prefs.getBoolean("dark", false)) ThemeMode.DARK else ThemeMode.LIGHT) }
+    var dynamic by remember { mutableStateOf(prefs.getBoolean("systemPalette", false)) }
     var accent by remember { mutableIntStateOf(prefs.getInt("accent", 1).coerceIn(mochiAccents.indices)) }
     var tab by rememberSaveable { mutableStateOf(MochiTab.HOME) }
     var themeTarget by rememberSaveable { mutableStateOf("all") }
@@ -175,15 +176,23 @@ private fun Mochi(library: RomLibrary, setLightBars: (Boolean) -> Unit) {
     }
     fun leave() { active = null; cable = null; change++ }
 
-    MochiTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), themeMode = theme, accentColor = mochiAccents[accent]) {
+    MochiTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme(), themeMode = theme, accentColor = mochiAccents[accent], systemPalette = dynamic) {
         val appearance: @Composable () -> Unit = {
             AppearanceOptions(t, theme, accent, onMode = {
                 theme = it
                 prefs.edit().putString("theme", it.name).apply()
             }, onAccent = {
+                dynamic = false
+                prefs.edit().putBoolean("systemPalette", false).apply()
                 accent = it
                 prefs.edit().putInt("accent", it).apply()
             })
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                Preference(t("Couleurs Android", "Android colours"), dynamic) {
+                    dynamic = it
+                    prefs.edit().putBoolean("systemPalette", it).apply()
+                }
+            }
         }
         val showSettings: @Composable (() -> Unit) -> Unit = { leaveSettings ->
                         SettingsPage(t, volume, haptics, stats, wfc, multiplayer, games, appearance,
@@ -241,7 +250,7 @@ private fun Mochi(library: RomLibrary, setLightBars: (Boolean) -> Unit) {
                             t("Jeux lus · ${result.accepted}   Refusés · ${result.rejected}",
                                 "Games read · ${result.accepted}   Rejected · ${result.rejected}")
                         } }) else null,
-                        onCover = { coverGame = it }, onDetails = { details = it },
+                        onDetails = { details = it },
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onFavorite = { prefs.edit().putBoolean("star-" + it.id, !it.favorite).apply(); change++ },
                         onPlay = { launch(it, null) },
@@ -251,6 +260,13 @@ private fun Mochi(library: RomLibrary, setLightBars: (Boolean) -> Unit) {
                 }
                 details?.let { game ->
                     GameDetails(t, game, close = { details = null },
+                        remove = {
+                            details = null
+                            importTask {
+                                if (library.removeCopy(game)) t("Jeu retiré, sauvegardes conservées", "Game removed, saves kept")
+                                else t("Impossible de retirer le jeu", "Could not remove game")
+                            }
+                        },
                         cover = { details = null; coverGame = game },
                         play = { details = null; launch(game, null) },
                         themes = { details = null; themeTarget = game.id; tab = MochiTab.THEMES })

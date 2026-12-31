@@ -148,7 +148,7 @@ internal class MochiFiles(private val context: Context) {
                     if (!name.endsWith(".png", true)) continue
                     add(Triple(Docs.buildDocumentUriUsingTree(folder, cursor.getString(0)), name, cursor.getLong(2)))
                 }
-            }.sortedByDescending { it.third }.take(50).map { it.first to it.second }
+            }.sortedByDescending { it.third }.map { it.first to it.second }
         }
     }
 

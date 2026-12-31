@@ -14,16 +14,8 @@ import coil.compose.AsyncImage
 
 internal val Cartridge.displayName: String get() = title
     .replace(Regex("""^\d{3,5}\s*[-_.]\s*"""), "")
-    .replace(Regex("""\s*[\[(](France|USA|Japan|Europe|World|NDSi[^)]*|Rev [^)]*|!|En,.*?)[\])]""",RegexOption.IGNORE_CASE),"")
+    .replace(Regex("""\s*[\[(](France|USA, Europe|USA|SGB Enhanced|Japan|Europe|World|NDSi[^)]*|Rev [^)]*|!|En,.*?)[\])]""",RegexOption.IGNORE_CASE),"")
     .replace(" - ", " ").trim().ifEmpty { title }
-
-@Composable
-private fun Rating(t: Labels, prefs: SharedPreferences, key: String) {
-    var rating by remember(key) { mutableIntStateOf(prefs.getInt("rating-$key",0)) }
-    Text(t("Ma note","My rating") + "   " + if (rating > 0) "$rating / 10" else "—",fontWeight = FontWeight.Bold)
-    Slider(rating.toFloat(),{ rating = it.toInt() }, valueRange = 0f..10f, steps = 9,
-        onValueChangeFinished = { prefs.edit().putInt("rating-$key",rating).apply() })
-}
 
 private val accentMarks = Regex("\\p{M}+")
 internal fun searchKey(value: String) = java.text.Normalizer.normalize(value.trim(), java.text.Normalizer.Form.NFD)
@@ -31,37 +23,35 @@ internal fun searchKey(value: String) = java.text.Normalizer.normalize(value.tri
 
 @Composable
 internal fun GameDetails(t: Labels, game: Cartridge, close: () -> Unit,
-    cover: () -> Unit, play: () -> Unit, themes: () -> Unit) {
+    cover: () -> Unit, play: () -> Unit, themes: () -> Unit, remove: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { RomLibrary(context).prefs }
-    var edit by remember { mutableStateOf(false) }
-    var year by rememberSaveable { mutableStateOf(prefs.getString("year-"+game.id,null) ?: "") }
-    var genre by rememberSaveable { mutableStateOf(prefs.getString("genre-"+game.id,null) ?: "") }
-    var description by rememberSaveable { mutableStateOf(prefs.getString("about-"+game.id,null) ?: "") }
-    AlertDialog(onDismissRequest = close, title = { Text(game.displayName) },text = {
-        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            game.cover?.let { AsyncImage(it,null,Modifier.fillMaxWidth().height(132.dp)) }
-            Text(game.type.uppercase()+"  ·  "+android.text.format.Formatter.formatFileSize(context,game.file.length()))
-            if (edit) {
-                OutlinedTextField(year,{ year = it.filter(Char::isDigit).take(4) },label = { Text(t("Année","Year")) })
-                OutlinedTextField(genre,{ genre = it.take(40) },label = { Text("Genre") })
-                OutlinedTextField(description,{ description = it.take(1000) },label = { Text("Description") })
-            } else {
-                Text(listOf(year,genre,description).filter { it.isNotBlank() }.joinToString("\n").ifEmpty { t("Fiche à compléter","Add game information") })
-                TextButton({ edit = true }) { Text(t("Modifier la fiche","Edit details")) }
-                Rating(t,prefs,game.id)
-                TextButton(cover) { Text(t("Modifier la jaquette","Change artwork")) }
-                TextButton(themes) { Text(t("Thème des commandes","Controller skin")) }
-                if (game.type == "nds") WiimmfiPlayers(t,game)
-            }
+    var confirm by remember { mutableStateOf(false) }
+    if (confirm) {
+        AlertDialog(onDismissRequest = { confirm = false },
+            title = { Text(t("Retirer ce jeu ?", "Remove this game?")) },
+            text = { Text(game.displayName + "\n\n" + t("Seule la copie dans Mochi sera supprimée. Le fichier d’origine, les sauvegardes et les captures restent en place.",
+                "Only the copy in Mochi will be deleted. Your original file, saves and screenshots stay in place.")) },
+            confirmButton = { TextButton(remove) { Text(t("Supprimer", "Delete"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ confirm = false }) { Text(t("Annuler", "Cancel")) } })
+        return
+    }
+    AlertDialog(onDismissRequest = close, title = { Text(game.displayName) }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GameArt(game, Modifier.fillMaxWidth().height(152.dp))
+            Text(game.type.uppercase() + "   " + android.text.format.Formatter.formatFileSize(context,game.file.length()) +
+                "   " + duration(prefs.getLong("time-" + game.id, 0)), style = MaterialTheme.typography.titleSmall)
+            FilledTonalButton(cover, Modifier.fillMaxWidth()) { Text(t("Modifier la jaquette","Change artwork")) }
+            FilledTonalButton(themes, Modifier.fillMaxWidth()) { Text(t("Thème des commandes","Controller skin")) }
+            if (game.type == "nds") WiimmfiPlayers(t, game)
+            TextButton({ confirm = true }) { Text(t("Retirer le jeu","Remove game"), color = MaterialTheme.colorScheme.error) }
         }
-    },confirmButton = {
-        Button({
-            if (edit) {
-                prefs.edit().putString("year-"+game.id,year).putString("genre-"+game.id,genre)
-                    .putString("about-"+game.id,description).apply()
-                edit = false
-            } else play()
-        },enabled = !edit || year.isEmpty() || year.length == 4) { Text(if (edit) t("Enregistrer","Save") else t("Jouer","Play")) }
-    },dismissButton = { TextButton(close) { Text(t.close) } })
+    }, confirmButton = { Button(play) { Text(t("Jouer","Play")) } },
+        dismissButton = { TextButton(close) { Text(t.close) } })
+}
+
+internal fun duration(ms: Long): String = when {
+    ms < 60_000 -> "${ms / 1000} s"
+    ms < 3_600_000 -> "${ms / 60000} min"
+    else -> "${ms / 3600000} h ${ms / 60000 % 60} min"
 }

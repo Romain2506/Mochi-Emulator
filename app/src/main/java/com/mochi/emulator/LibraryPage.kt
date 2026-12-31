@@ -43,7 +43,7 @@ private fun Action(icon: ImageVector, label: String, click: () -> Unit) {
 @Composable
 internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snackbar: SnackbarHostState,
     onSettings: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
-    onFolder: () -> Unit, onScan: (() -> Unit)?, onCover: (Cartridge) -> Unit, onDetails: (Cartridge) -> Unit,
+    onFolder: () -> Unit, onScan: (() -> Unit)?, onDetails: (Cartridge) -> Unit,
     onPlay: (Cartridge) -> Unit, onLink: () -> Unit) {
     val prefs = RomLibrary(LocalContext.current.applicationContext).prefs
     var offer by remember { mutableStateOf(!prefs.contains("mochiTree") && !prefs.getBoolean("folderOffered", false)) }
@@ -175,26 +175,21 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                 }
                 else LazyVerticalGrid(GridCells.Adaptive(if (prefs.getBoolean("denseGrid", false)) 104.dp else 148.dp), modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp)) {
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 40.dp)) {
                     items(visible, key = { it.file.name }) { game ->
                         Card(onClick = { onPlay(game) }, shape = RoundedCornerShape(20.dp)) {
                             Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
                                 GameArt(game,Modifier.matchParentSize())
-                                if (game.cover != null) Text(game.type.uppercase(), Modifier.background(Color(0xb0371634),
-                                    RoundedCornerShape(bottomEnd = 12.dp)).padding(8.dp),
-                                    color = Color.White, fontWeight = FontWeight.Bold)
-                                IconButton(onClick = { onCover(game) }, enabled = !busy,
-                                    modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x88000000), RoundedCornerShape(14.dp))) {
-                                    Icon(Icons.Default.AddPhotoAlternate, t("Modifier la jaquette", "Change cover"), tint = Color.White)
-                                }
-                                IconButton(onClick = { onFavorite(game) }, modifier = Modifier.align(Alignment.TopEnd).background(Color(0x88371634),RoundedCornerShape(15.dp))) {
-                                    Icon(if (game.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                        t("Favori", "Favorite"), tint = if (game.favorite) Color(0xffffa7be) else Color.White)
-                                }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(game.displayName, Modifier.weight(1f).padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
                                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Action(if (game.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    t("Favori", "Favourite")) { onFavorite(game) }
+                            }
+                            Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(game.type.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Action(Icons.Default.MoreVert,t("Fiche du jeu", "Game details")) { onDetails(game) }
                             }
                         }
@@ -260,11 +255,27 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
     BackHandler(page >= 0) { page = -1 }
     val scroll = rememberScrollState()
     LaunchedEffect(page) { scroll.scrollTo(0) }
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(20.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp).padding(bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Action(Icons.AutoMirrored.Filled.ArrowBack, t.back) { if (page >= 0) page = -1 else onBack() }
             Text(sections.getOrNull(page)?.first ?: t.settings, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        if (page >= 0 && page != 1 && page != 3 && page != 6) {
+            val tips = listOf(
+                t("Son et sensations", "Sound and feel"), "",
+                t("Jouer ensemble", "Play together"), "",
+                t("Jeux, images et sauvegardes", "Games, artwork and saves"),
+                t("Choisis un jeu pour gérer ses codes", "Choose a game to manage codes"), "",
+                t("Organise ta collection", "Organise your games"),
+                t("Garde tes actions préférées", "Keep your favourite actions")
+            )
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp, 24.dp, 24.dp, 6.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer).padding(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(sections[page].second, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(tips[page], style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
         }
         when (page) {
             -1 -> {
@@ -327,8 +338,23 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
                     FilterChip(t.french, { onLanguage(true) }, { Text("Français") })
                     FilterChip(!t.french, { onLanguage(false) }, { Text("English") })
                 }
-                Text(t.sound + " · " + (volume * 100).toInt() + " %")
-                Slider(volume, onVolume)
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.VolumeUp, null)
+                            Text(t.sound, Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.titleMedium)
+                            Text((volume * 100).toInt().toString() + " %")
+                        }
+                        Slider(volume, onVolume)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (level in listOf(0, 25, 50, 75, 100)) {
+                                FilledTonalButton({ onVolume(level / 100f) }, Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
+                                    Text(level.toString())
+                                }
+                            }
+                        }
+                    }
+                }
                 Preference(t("Vibrations des touches", "Touch feedback"), haptics, onVibrate)
                 Preference(t("Afficher les FPS", "Show FPS"), stats, onStats)
             }
@@ -369,7 +395,7 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
                 StoredSwitch(prefs, "showRecent", t("Joués récemment", "Recently played"))
                 StoredSwitch(prefs, "showFavorites", t("Favoris", "Favourites"))
                 StoredSwitch(prefs, "showUnplayed", t("À essayer", "Try next"))
-                StoredSwitch(prefs, "showRandom", t("Surprends-moi", "Surprise me"))
+                StoredSwitch(prefs, "trackTime", t("Mesurer le temps de jeu", "Track playtime"))
             }
             8 -> {
                 StoredSwitch(prefs, "menuPreviews", t("Aperçus des sauvegardes", "Save previews"))
@@ -381,10 +407,37 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
             5 -> CheatSettings(t, games, prefs)
             6 -> {
                 val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-                Text("Mochi ${version.orEmpty()}")
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
+                    Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(painterResource(R.drawable.mochi_mascot), null, Modifier.size(92.dp))
+                        Column(Modifier.padding(start = 16.dp)) {
+                            Text("Mochi", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+                            Text(version.orEmpty(), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                Text(t("Moteurs intégrés", "Included cores"), style = MaterialTheme.typography.titleMedium)
+                val repo = "https://github.com/Romain2506/Mochi-Emulator"
+                fun browse(url: String) {
+                    try {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        android.widget.Toast.makeText(context, t("Navigateur indisponible","No browser"), android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+                for ((name, detail, url) in listOf(
+                    Triple("mGBA", "Game Boy, Color, Advance", "https://github.com/mgba-emu/mgba"),
+                    Triple("melonDS", "Nintendo DS", "https://github.com/melonDS-emu/melonDS"),
+                    Triple(t("Signaler un bug","Report an issue"), "GitHub Issues", "$repo/issues"),
+                    Triple(t("Versions et tests","Builds and tests"), "GitHub Actions", "$repo/actions")
+                )) {
+                    Surface({ browse(url) }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                        ListItem(headlineContent = { Text(name) }, supportingContent = { Text(detail) },
+                            trailingContent = { Icon(Icons.Default.OpenInNew, null) })
+                    }
+                }
                 Text(t("Émulation GB, GBC, GBA et Nintendo DS.", "GB, GBC, GBA and Nintendo DS emulation."))
-                TextButton({ context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://github.com/Romain2506/Mochi-Emulator"))) }) { Text("GitHub") }
+                FilledTonalButton({ browse(repo) }, Modifier.fillMaxWidth()) { Text("GitHub") }
             }
         }
     }
@@ -400,7 +453,7 @@ private fun StoredSwitch(prefs: android.content.SharedPreferences, key: String, 
 }
 
 @Composable
-private fun Preference(label: String, value: Boolean, change: (Boolean) -> Unit) {
+internal fun Preference(label: String, value: Boolean, change: (Boolean) -> Unit) {
     Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).toggleable(value, role = Role.Switch, onValueChange = change),
         color = if (value) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

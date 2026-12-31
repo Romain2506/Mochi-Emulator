@@ -23,8 +23,8 @@ Mochi brings classic handheld games into a single Android application, with a mo
 
 | System | Emulation core | Status |
 | --- | --- | --- |
-| Game Boy (GB) | mGBA (solo), Gambatte (link) | Development |
-| Game Boy Color (GBC) | mGBA (solo), Gambatte (link) | Development |
+| Game Boy (GB) | mGBA (experimental link) | Development |
+| Game Boy Color (GBC) | mGBA (experimental link) | Development |
 | Game Boy Advance (GBA) | mGBA | Development |
 | Nintendo DS (NDS) | melonDS | Experimental |
 
@@ -70,7 +70,7 @@ Mochi is written in Kotlin and Jetpack Compose, with C/C++ emulation cores integ
 | `app/` | Android entry point, game library, and player integration |
 | `core/` | Common types, preferences, database, input, and shared services |
 | `features/` | Library, player, appearance, game details, and settings |
-| `emulation/` | Gambatte, mGBA, and melonDS integrations |
+| `emulation/` | mGBA and melonDS integrations |
 | `.github/` | CI and validation scripts |
 | `docs/` | Project documentation and third-party license texts |
 

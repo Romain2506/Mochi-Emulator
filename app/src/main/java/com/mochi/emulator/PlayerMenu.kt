@@ -1,6 +1,7 @@
 package com.mochi.emulator
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -101,8 +103,10 @@ internal fun PlayerMenu(
             TextButton({ saves = true }, Modifier.fillMaxWidth()) {
                 Text(t("Gérer les sauvegardes", "Manage saves"))
             }
-        } else Text(t("Sauvegarde rapide, codes et vitesse ×2 disponibles en solo hors ligne.",
-            "Quick saves, cheats and double speed are for offline solo play."))
+        } else Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+            Text(t("En ligne, les sauvegardes rapides, les codes et la vitesse ×2 sont désactivés.",
+            "Quick saves, cheats and double speed are for offline solo play."), Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 
     @Composable fun Actions(landscape: Boolean) {
@@ -113,7 +117,14 @@ internal fun PlayerMenu(
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest) {
                 Column(Modifier.padding(horizontal = 3.dp,vertical = 5.dp),horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
-                    Icon(icon,null,Modifier.size(22.dp), tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
+                    val tint = when (icon) {
+                        Icons.Default.FastForward, Icons.Default.PhotoCamera -> Color(0xffffb69f)
+                        Icons.Default.Groups, Icons.Default.SportsEsports -> Color(0xff9fdfc8)
+                        else -> Color(0xffcbb5ff)
+                    }
+                    Surface(color = tint, shape = RoundedCornerShape(10.dp)) {
+                        Icon(icon, null, Modifier.padding(horizontal = 10.dp, vertical = 3.dp).size(20.dp), tint = Color(0xff30162d))
+                    }
                     Text(label,style = MaterialTheme.typography.labelMedium,textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
@@ -124,9 +135,10 @@ internal fun PlayerMenu(
                 Tool(t("Codes de triche","Cheat codes"), Icons.Default.Code) { editing = true }
             }
             Tool(t("Modifier les commandes","Edit controls"), Icons.Default.SportsEsports) { controls = true }
+            if (!offline) Tool(t("Multijoueur","Multiplayer"), Icons.Default.Groups) { multiplayer = true }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tool(t("Multijoueur","Multiplayer"), Icons.Default.Groups) { multiplayer = true }
+            if (offline) Tool(t("Multijoueur","Multiplayer"), Icons.Default.Groups) { multiplayer = true }
             Tool(t("Capture","Screenshot"),Icons.Default.PhotoCamera,action = capture)
             Tool(t.settings,Icons.Default.Settings) { preferences = true }
         }
@@ -234,7 +246,7 @@ internal fun PlayerMenu(
                                     QuickSection()
                                 }
                                 VerticalDivider(Modifier.height(180.dp))
-                                Column(Modifier.weight(1.45f)) { Actions(landscape = true) }
+                                Column(Modifier.weight(1.45f), verticalArrangement = Arrangement.spacedBy(6.dp)) { Actions(landscape = true) }
                             }
                         } else {
                             QuickSection()

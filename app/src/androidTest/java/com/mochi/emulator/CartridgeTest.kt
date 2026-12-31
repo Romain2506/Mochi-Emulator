@@ -271,6 +271,28 @@ class CartridgeTest {
         } finally { prefs.edit().putBoolean("denseGrid",original).apply() }
     }
 
+    @Test fun removesOnlyPrivateCopy() {
+        val library = RomLibrary(context)
+        val file = File(context.cacheDir, "captures/Removal.gb")
+        file.parentFile!!.mkdirs()
+        file.writeBytes(cartridge().apply { this[0x7000] = 77 })
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        val id = library.import(uri)
+        val game = library.list().single { it.id == id }
+        val battery = File(context.noBackupFilesDir, "$id.sav")
+        val fixture = byteArrayOf(7, 9)
+        assertTrue(battery.createNewFile())
+        try {
+            battery.writeBytes(fixture)
+            assertTrue(library.removeCopy(game))
+            assertTrue(file.exists())
+            assertFalse(game.file.exists())
+            assertEquals(id, library.import(uri))
+            assertArrayEquals(fixture, battery.readBytes())
+            assertTrue(library.removeCopy(game))
+        } finally { battery.delete() }
+    }
+
     @Test fun libraryAndControls() {
         val file = File(context.cacheDir, "captures/Probe.gb")
         file.parentFile!!.mkdirs()

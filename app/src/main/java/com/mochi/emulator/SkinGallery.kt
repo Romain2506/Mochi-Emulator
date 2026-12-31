@@ -58,7 +58,9 @@ internal fun SkinGallery(t: Labels, prefs: SharedPreferences, games: List<Cartri
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
-    var selected by rememberSaveable(preview) { mutableStateOf(preview ?: prefs.getString("skin-all", null) ?: skins.first().name) }
+    fun effective(key: String): String = games.find { it.id == key }?.let { prefs.skinKey(it) }
+        ?: prefs.getString("skin-$key", null) ?: prefs.getString("skin-all", null) ?: skins.first().name
+    var selected by rememberSaveable(preview, initialTarget) { mutableStateOf(preview ?: effective(initialTarget)) }
     val designs = remember(revision) {
         prefs.all.keys.filter { it.startsWith("design-") }.sorted().map {
             val id = it.removePrefix("design-")
@@ -68,7 +70,7 @@ internal fun SkinGallery(t: Labels, prefs: SharedPreferences, games: List<Cartri
     val current = designs.find { it.first == selected }?.second ?: skins.first()
     var filter by rememberSaveable { mutableIntStateOf(-1) }
     var query by rememberSaveable { mutableStateOf("") }
-    var target by rememberSaveable { mutableStateOf(initialTarget) }
+    var target by rememberSaveable(initialTarget) { mutableStateOf(initialTarget) }
     var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var wide by rememberSaveable { mutableStateOf(false) }
@@ -115,7 +117,7 @@ internal fun SkinGallery(t: Labels, prefs: SharedPreferences, games: List<Cartri
         }
     }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(16.dp),
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 52.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -128,7 +130,7 @@ internal fun SkinGallery(t: Labels, prefs: SharedPreferences, games: List<Cartri
             if (info.isNotBlank()) Text(info)
         }
         item {
-            SkinSample(current, wide, Modifier.fillMaxWidth().height(170.dp))
+            SkinSample(current, wide, Modifier.fillMaxWidth().height(if (wide) 155.dp else 218.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(current.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 IconButton({ wide = !wide }) { Icon(Icons.Default.ScreenRotation,t("Pivoter","Rotate")) }
@@ -152,6 +154,7 @@ internal fun SkinGallery(t: Labels, prefs: SharedPreferences, games: List<Cartri
             }
             if (active != null) TextButton({
                 prefs.edit().remove("skin-$target").apply()
+                selected = effective(target)
                 info = t("Réglage par défaut rétabli","Default restored")
                 revision++
             }) { Text(t("Rétablir par défaut","Restore default")) }
@@ -173,7 +176,7 @@ internal fun SkinGallery(t: Labels, prefs: SharedPreferences, games: List<Cartri
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable {
                         selected = id
                         info = ""
-                        editing = true
+                        scope.launch { listState.animateScrollToItem(1) }
                     }) {
                         SkinSample(skin, false, Modifier.fillMaxWidth().height(115.dp))
                         Text((if (id == selected) "✓ " else "") + skin.name, Modifier.padding(6.dp),fontWeight = FontWeight.Bold)
@@ -187,7 +190,7 @@ internal fun SkinGallery(t: Labels, prefs: SharedPreferences, games: List<Cartri
     if (picking) AlertDialog(onDismissRequest = { picking = false },title = { Text(t("Appliquer à","Apply to")) },
         text = { LazyColumn(Modifier.heightIn(max = 400.dp)) {
             items(platforms + games.map { it.id }) { key ->
-                TextButton({ target = key; picking = false; info = "" }) {
+                TextButton({ target = key; picking = false; info = t("Actuel","Current") + " · " + context.skin(prefs, effective(key)).name }) {
                     Text(if (key == "all") t("Tous les jeux","All games") else games.find { it.id == key }?.title ?: key.uppercase())
                 }
             }
