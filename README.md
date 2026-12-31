@@ -23,17 +23,17 @@ Mochi brings classic handheld games into a single Android application, with a mo
 
 | System | Emulation core | Status |
 | --- | --- | --- |
-| Game Boy (GB) | mGBA (experimental link) | Development |
-| Game Boy Color (GBC) | mGBA (experimental link) | Development |
+| Game Boy (GB) | mGBA | Development |
+| Game Boy Color (GBC) | mGBA | Development |
 | Game Boy Advance (GBA) | mGBA | Development |
 | Nintendo DS (NDS) | melonDS | Experimental |
 
-Nintendo DSi and Nintendo DS local wireless multiplayer are not currently supported.
+mGBA is the unified core for Game Boy, Game Boy Color, and Game Boy Advance. Gambatte is no longer included in the current source tree. Nintendo DSi and Nintendo DS local wireless multiplayer are not currently supported.
 
 ## Features
 
 - Import individual ROM files or folders using Android's system file picker.
-- Organize a local game library with covers, search, and favorites.
+- Organize a local game library with automatic and manual cover artwork, search, favorites, and playtime tracking.
 - Play in portrait or landscape with configurable on-screen controls.
 - Save progress using in-game saves and offline quick saves.
 - Customize colors, themes, opacity, and control size.
@@ -42,7 +42,9 @@ Nintendo DSi and Nintendo DS local wireless multiplayer are not currently suppor
 
 ### Multiplayer
 
-Game Boy and Game Boy Color support experimental two-player play on one device. Compatible GB, GBC, and GBA games can also use direct Bluetooth or network connections between two devices. Network sessions require a reachable address and an invitation code; there is no public relay or matchmaking service.
+Link Cable emulation is experimental. Game Boy and Game Boy Color offer two-player play on one device using the new mGBA integration. Compatible GB, GBC, and GBA games can use direct Bluetooth or network connections between devices; physical-device testing of GB/GBC Link remains pending. Network sessions require a reachable address and an invitation code. There is no public relay or matchmaking service.
+
+When upgrading from a Gambatte-based build, back up in-game saves for both players before testing. Older Gambatte save states are not compatible with mGBA.
 
 Nintendo DS online play is experimental and opt-in through Nintendo Wi-Fi Connection compatibility using [Kaeru WFC](https://kaeru.world/projects/wfc). Games must support that service. Online sessions block cheat activation; Mochi also records cheat use per save and blocks WFC for marked saves. This cannot identify modifications made outside Mochi or before the protection was introduced.
 
@@ -86,6 +88,6 @@ When opening an issue, include the build version, Android version, device model,
 
 Mochi integrates independently developed emulation engines and libraries. See [Third-party notices](THIRD_PARTY_NOTICES) and the [license review](docs/LICENSING.md) for exact upstream revisions, notices, and outstanding distribution requirements.
 
-A project-wide license and official binary distribution remain pending the compatibility review of the upstream licenses.
+The current source integrates mGBA and melonDS. The removal of Gambatte simplifies the licensing review, but a project-wide license and official binary distribution remain pending verification of the exact bundled dependencies and their distribution requirements.
 
 Mochi is an independent project and is not affiliated with Nintendo. All third-party trademarks belong to their respective owners.
