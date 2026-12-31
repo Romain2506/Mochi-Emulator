@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="app/src/main/res/drawable-nodpi/mochi_mascot.png" alt="Mochi Emulator mascot" width="144">
+  <img src="docs/images/mochi-icon.png" alt="Mochi Emulator app icon" width="144">
   <h1>Mochi Emulator</h1>
   <p>A handheld console emulator for Android.</p>
   <p><strong>Game Boy · Game Boy Color · Game Boy Advance · Nintendo DS</strong></p>
