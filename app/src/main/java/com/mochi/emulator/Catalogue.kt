@@ -132,7 +132,7 @@ private fun DownloadAction(t: Labels, release: Release, status: String?, install
 
 @Composable
 internal fun CatalogueDialog(t: Labels, games: List<Cartridge>, releases: List<Release>, revision: Int,
-    close: () -> Unit, play: (Cartridge) -> Unit) {
+    close: () -> Unit, importFiles: () -> Unit, play: (Cartridge) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { RomLibrary(context).prefs }
     val transfers = remember(revision) { context.downloadPrefs().all }
@@ -145,6 +145,15 @@ internal fun CatalogueDialog(t: Labels, games: List<Cartridge>, releases: List<R
     val images = !settings && prefs.getBoolean("screenshots",true) && context.canDownload(wifi)
     val game = releases.find { it.id == selected }
     val genres = releases.map { it.genre }.distinct()
+    val localMatches = remember(games, query, filter) {
+        if (query.isBlank() || filter !in listOf("", "GB", "GBC", "GBA")) emptyList()
+        else {
+            val search = searchKey(query)
+            games.filter {
+                (filter.isEmpty() || it.type.equals(filter, true)) && searchKey(it.displayName).contains(search)
+            }
+        }
+    }
     val shown = remember(query,filter,changes,revision,releases) {
         releases.filter {
             val match = when (filter) {
@@ -216,6 +225,28 @@ internal fun CatalogueDialog(t: Labels, games: List<Cartridge>, releases: List<R
                         shape = RoundedCornerShape(28.dp),leadingIcon = { Icon(Icons.Default.Search,null) },
                         placeholder = { Text(t("Jeu, genre, année, auteur","Game, genre, year, creator")) })
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(onClick = importFiles) {
+                            Icon(Icons.Default.FolderOpen, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(t("Importer", "Import"))
+                        }
+                        OutlinedButton(onClick = {
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://romsfun.com/"))
+                                .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                            try {
+                                context.startActivity(intent)
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                android.widget.Toast.makeText(context, t("Navigateur indisponible", "Browser unavailable"),
+                                    android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }) {
+                            Text("RomsFun")
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Default.OpenInNew, t("Ouvrir dans le navigateur", "Open in browser"), Modifier.size(18.dp))
+                        }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (choice in listOf("","♥","↓","GB","GBC","GBA")+genres) {
                             FilterChip(filter == choice,{ filter = choice },{ Text(when (choice) {
                                 "" -> t("Tous","All")
@@ -226,11 +257,28 @@ internal fun CatalogueDialog(t: Labels, games: List<Cartridge>, releases: List<R
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Homebrew Hub  ·  ${shown.size}", Modifier.weight(1f),style = MaterialTheme.typography.titleMedium)
+                        Text(if (localMatches.isEmpty()) "Homebrew Hub  ·  ${shown.size}" else
+                            t("Résultats", "Results") + "  ·  " + (shown.size + localMatches.size),
+                            Modifier.weight(1f),style = MaterialTheme.typography.titleMedium)
                         IconButton({ selected = shown.randomOrNull()?.id },enabled = shown.isNotEmpty()) { Icon(Icons.Default.Casino,t("Au hasard","Shuffle")) }
                     }
-                    if (shown.isEmpty()) Text(t("Aucun résultat avec ces filtres.","No matching results."))
+                    if (shown.isEmpty() && localMatches.isEmpty()) Text(t("Aucun résultat. Tu peux importer un jeu depuis tes fichiers.",
+                        "No results. You can import a game from your files."))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp),contentPadding = PaddingValues(bottom = 22.dp)) {
+                        if (localMatches.isNotEmpty()) {
+                            item { Text(t("Dans ta bibliothèque", "In your library"),fontWeight = FontWeight.Bold) }
+                            items(localMatches, key = { "local-" + it.id }) { rom ->
+                                Surface(onClick = { play(rom) }, shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer) {
+                                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        GameArt(rom, Modifier.size(56.dp))
+                                        Text(rom.displayName, Modifier.weight(1f).padding(horizontal = 12.dp))
+                                        Icon(Icons.Default.PlayArrow, t("Jouer", "Play"))
+                                    }
+                                }
+                            }
+                            if (shown.isNotEmpty()) item { Text("Homebrew Hub",fontWeight = FontWeight.Bold) }
+                        }
                         items(shown,key = { it.id }) { entry ->
                             Surface({ selected = entry.id },shape = RoundedCornerShape(18.dp),color = MaterialTheme.colorScheme.surfaceContainer) {
                                 Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment = Alignment.CenterVertically) {
@@ -256,6 +304,10 @@ internal fun CatalogueDialog(t: Labels, games: List<Cartridge>, releases: List<R
         }
     }
 }
+
+private val accentMarks = Regex("\\p{M}+")
+private fun searchKey(value: String) = java.text.Normalizer.normalize(value.trim(), java.text.Normalizer.Form.NFD)
+    .replace(accentMarks, "").lowercase()
 
 @Composable
 internal fun GameDetails(t: Labels, game: Cartridge, releases: List<Release>, close: () -> Unit,

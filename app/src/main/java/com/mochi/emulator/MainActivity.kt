@@ -266,7 +266,13 @@ private fun Mochi(library: RomLibrary, requested: String?, handled: () -> Unit) 
                         }
                     }
                 }
-                if (catalogue && session == null) CatalogueDialog(t, games, releases, transferRevision, { catalogue = false }) {
+                if (catalogue && session == null) CatalogueDialog(t, games, releases, transferRevision,
+                    close = { catalogue = false },
+                    importFiles = {
+                        catalogue = false
+                        tab = MochiTab.GAMES
+                        picker.launch(arrayOf("*/*"))
+                    }) {
                     catalogue = false
                     launch(it, null)
                 }
