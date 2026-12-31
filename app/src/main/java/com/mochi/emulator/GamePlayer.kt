@@ -144,7 +144,14 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                         Pad(session, 0, Side.RIGHT, vibrate, Modifier.fillMaxHeight().weight(space))
                     }
                     else -> Column(Modifier.fillMaxSize()) {
-                        Screens(session, Modifier.weight(1f).fillMaxWidth())
+                        val natural = maxWidth * (session.height.toFloat() / session.width) * (if (session.ds) 2f else 1f)
+                        val available = maxHeight - controlsHeight
+                        val display = minOf(natural, available) * pad.screenScale
+                        val free = available - display
+                        val top = free * pad.screenY
+                        Spacer(Modifier.height(top))
+                        Screens(session, Modifier.fillMaxWidth().height(display), stacked = true)
+                        Spacer(Modifier.height((free - top) * pad.padY))
                         Pad(session, 0, Side.BOTH, vibrate, Modifier.fillMaxWidth().height(controlsHeight))
                     }
                 }
@@ -256,10 +263,10 @@ private fun PlayerHalf(session: Playback, player: Int, vibrate: Boolean, t: Labe
 }
 
 @Composable
-private fun Screens(session: Playback, modifier: Modifier) {
+private fun Screens(session: Playback, modifier: Modifier, stacked: Boolean = false) {
     BoxWithConstraints(modifier) {
         if (!session.ds) Display(session, 0, Modifier.fillMaxSize())
-        else if (maxWidth > maxHeight) Row(Modifier.fillMaxSize()) {
+        else if (!stacked && maxWidth > maxHeight) Row(Modifier.fillMaxSize()) {
             repeat(2) { Display(session, it, Modifier.weight(1f).fillMaxHeight()) }
         } else Column(Modifier.fillMaxSize()) {
             repeat(2) { Display(session, it, Modifier.weight(1f).fillMaxWidth()) }

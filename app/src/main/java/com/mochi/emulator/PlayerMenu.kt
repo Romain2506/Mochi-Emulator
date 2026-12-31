@@ -81,7 +81,7 @@ internal fun PlayerMenu(
                 if (saves) {
                     SavePanel(t, session, ::submit)
                 } else if (controls) {
-                    ControlEditor(t, pad, offline, session.game.type, customize, arrange) { controls = false }
+                    ControlEditor(t, pad, offline, session.peer == null, session.game.type, customize, arrange) { controls = false }
                 } else if (editing) {
                     val format = when (session.game.type) {
                         "nds" -> "Action Replay DS · 02 / 12 / 22 / 52 / E2 / D2\n02XXXXXX XXXXXXXX"
@@ -191,10 +191,12 @@ internal fun Option(label: String, current: Boolean, update: (Boolean) -> Unit) 
 internal data class PadOptions(
     val size: Float = 1f, val opacity: Float = 1f, val swap: Boolean = false, val peach: Boolean = false,
     val fast: Boolean = false, val capture: Boolean = false, val save: Boolean = false, val pause: Boolean = false,
+    val screenY: Float = .5f, val padY: Float = 1f, val screenScale: Float = 1f,
     val bottomRow: Boolean = false, val combo: String = "", val feedback: Int = 1, val layout: Map<String, Placement> = emptyMap(),
 ) {
     fun store(prefs: android.content.SharedPreferences, type: String) {
         prefs.edit().putFloat("padSize-$type", size).putFloat("padOpacity-$type", opacity)
+            .putFloat("screenY-$type", screenY).putFloat("padY-$type", padY).putFloat("screenScale-$type", screenScale)
             .putBoolean("bottomRow-$type", bottomRow)
             .putBoolean("swap-$type", swap).putBoolean("peach-$type", peach)
             .putBoolean("fast-$type", fast).putBoolean("capture-$type", capture)
@@ -207,6 +209,9 @@ internal data class PadOptions(
         fun read(prefs: android.content.SharedPreferences, profile: String): PadOptions {
             val type = if (prefs.contains("padSize-$profile")) profile else profile.substringBefore('-')
             return PadOptions(
+            screenY = prefs.getFloat("screenY-$type", .5f).coerceIn(0f, 1f),
+            padY = prefs.getFloat("padY-$type", 1f).coerceIn(0f, 1f),
+            screenScale = prefs.getFloat("screenScale-$type", 1f).coerceIn(.75f, 1f),
             bottomRow = prefs.getBoolean("bottomRow-$type", false),
             layout = decodeLayout(prefs.getString("layout-$type", "").orEmpty()),
             combo = prefs.getString("combo-$type", "").orEmpty(),
@@ -222,7 +227,7 @@ internal data class PadOptions(
 }
 
 @Composable
-private fun ControlEditor(t: Labels, pad: PadOptions, offline: Boolean, type: String, change: (PadOptions) -> Unit,
+private fun ControlEditor(t: Labels, pad: PadOptions, offline: Boolean, single: Boolean, type: String, change: (PadOptions) -> Unit,
     arrange: () -> Unit, done: () -> Unit) {
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     Text(if (wide) t("Profil paysage", "Landscape profile") else t("Profil portrait", "Portrait profile"),
@@ -234,6 +239,16 @@ private fun ControlEditor(t: Labels, pad: PadOptions, offline: Boolean, type: St
     }
     Text(t("Taille des commandes", "Control size") + " · " + (pad.size * 100).roundToInt() + " %")
     Slider(pad.size, { change(pad.copy(size = it)) }, valueRange = .8f..1.2f, steps = 7)
+    if (!wide && single) {
+        Text(t("Taille de l’écran", "Screen size") + " · " + (pad.screenScale * 100).roundToInt() + " %")
+        Slider(pad.screenScale, { change(pad.copy(screenScale = it)) }, valueRange = .75f..1f, steps = 4)
+        Text(t("Hauteur de l’écran", "Screen position") + " · " + (pad.screenY * 100).roundToInt() + " %")
+        Slider(pad.screenY, { change(pad.copy(screenY = it)) }, steps = 19)
+        Text(t("Hauteur des touches", "Control position") + " · " + (pad.padY * 100).roundToInt() + " %")
+        Slider(pad.padY, { change(pad.copy(padY = it)) }, steps = 19)
+        Text(t("Gauche = haut, droite = bas. Réduis l’écran pour libérer plus de place.",
+            "Left is up, right is down. Reduce screen size for more room."), style = MaterialTheme.typography.bodySmall)
+    }
     Text(t("Opacité", "Opacity") + " · " + (pad.opacity * 100).roundToInt() + " %")
     Slider(pad.opacity, { change(pad.copy(opacity = it)) }, valueRange = .3f..1f, steps = 6)
     Option(t("Start et Select en bas", "Start and Select at bottom"), pad.bottomRow) { bottom ->
