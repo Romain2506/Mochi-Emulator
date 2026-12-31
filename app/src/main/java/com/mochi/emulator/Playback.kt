@@ -300,10 +300,10 @@ internal class Playback(
         } catch (_: RuntimeException) { signal(Event.AUDIO_ERROR); null }
     }
 
-    private fun draw(index: Int, bitmap: Bitmap) {
-        val holder = displays.get(index) ?: return
-        if (!holder.surface.isValid) return
-        val canvas = holder.lockCanvas() ?: return
+    private fun draw(index: Int, bitmap: Bitmap): Boolean {
+        val holder = displays.get(index) ?: return false
+        if (!holder.surface.isValid) return false
+        val canvas = holder.lockCanvas() ?: return false
         try {
             canvas.drawColor(Color.BLACK)
             val scale = minOf(canvas.width.toFloat() / width, canvas.height.toFloat() / height)
@@ -312,6 +312,7 @@ internal class Playback(
             rect.set(x, y, canvas.width - x, canvas.height - y)
             canvas.drawBitmap(bitmap, null, rect, paint)
         } finally { holder.unlockCanvasAndPost(canvas) }
+        return true
     }
 
     private fun play() {
@@ -326,6 +327,7 @@ internal class Playback(
         var waiting = false
         var started = false
         var frames = 0
+        var skipNext = false
         var last = System.nanoTime()
         var deadline = last
         var savedAt = last
@@ -355,6 +357,9 @@ internal class Playback(
                     }
                     LockSupport.parkNanos(20_000_000L)
                     deadline = System.nanoTime()
+                    last = deadline
+                    frames = 0
+                    skipNext = false
                     continue
                 }
                 if (waiting || lastVolume < 0f) track?.play()
@@ -379,9 +384,9 @@ internal class Playback(
                     }
                 check(count in 0..1024)
                 val fast = turbo
-                if (!fast || frames % 2 == 0) {
+                if (!fast || !skipNext) {
                     first.copyPixelsFromBuffer(pixels)
-                    draw(0, first)
+                    if (draw(0, first)) frames++
                     if (other != null) {
                         other.copyPixelsFromBuffer(lower)
                         draw(1, other)
@@ -398,7 +403,7 @@ internal class Playback(
                     signal(Event.STARTED)
                 }
                 val now = System.nanoTime()
-                frames++
+                skipNext = fast && !skipNext
                 if (now - last >= 1_000_000_000L) {
                     fps = (frames * 1_000_000_000L / (now - last)).toInt()
                     frames = 0

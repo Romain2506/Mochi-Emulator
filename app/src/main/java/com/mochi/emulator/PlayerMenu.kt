@@ -191,10 +191,11 @@ internal fun Option(label: String, current: Boolean, update: (Boolean) -> Unit) 
 internal data class PadOptions(
     val size: Float = 1f, val opacity: Float = 1f, val swap: Boolean = false, val peach: Boolean = false,
     val fast: Boolean = false, val capture: Boolean = false, val save: Boolean = false, val pause: Boolean = false,
-    val combo: String = "", val feedback: Int = 1, val layout: Map<String, Placement> = emptyMap(),
+    val bottomRow: Boolean = false, val combo: String = "", val feedback: Int = 1, val layout: Map<String, Placement> = emptyMap(),
 ) {
     fun store(prefs: android.content.SharedPreferences, type: String) {
         prefs.edit().putFloat("padSize-$type", size).putFloat("padOpacity-$type", opacity)
+            .putBoolean("bottomRow-$type", bottomRow)
             .putBoolean("swap-$type", swap).putBoolean("peach-$type", peach)
             .putBoolean("fast-$type", fast).putBoolean("capture-$type", capture)
             .putBoolean("save-$type", save).putBoolean("pause-$type", pause)
@@ -206,6 +207,7 @@ internal data class PadOptions(
         fun read(prefs: android.content.SharedPreferences, profile: String): PadOptions {
             val type = if (prefs.contains("padSize-$profile")) profile else profile.substringBefore('-')
             return PadOptions(
+            bottomRow = prefs.getBoolean("bottomRow-$type", false),
             layout = decodeLayout(prefs.getString("layout-$type", "").orEmpty()),
             combo = prefs.getString("combo-$type", "").orEmpty(),
             feedback = prefs.getInt("feedback-$type", 1),
@@ -234,6 +236,14 @@ private fun ControlEditor(t: Labels, pad: PadOptions, offline: Boolean, type: St
     Slider(pad.size, { change(pad.copy(size = it)) }, valueRange = .8f..1.2f, steps = 7)
     Text(t("Opacité", "Opacity") + " · " + (pad.opacity * 100).roundToInt() + " %")
     Slider(pad.opacity, { change(pad.copy(opacity = it)) }, valueRange = .3f..1f, steps = 6)
+    Option(t("Start et Select en bas", "Start and Select at bottom"), pad.bottomRow) { bottom ->
+        val shift = if (bottom) 1f else -1f
+        val delta = if (pad.combo.isEmpty()) .22f else .30f
+        change(pad.copy(bottomRow = bottom, layout = pad.layout.mapValues { (id, p) ->
+            if (id in setOf("L", "R", "START", "SELECT") || '+' in id) p.copy(y = 1f - p.y)
+            else p.copy(y = (p.y - shift * delta).coerceIn(0f, 1f))
+        }))
+    }
     Option(t("Inverser A et B", "Swap A and B"), pad.swap) { change(pad.copy(swap = it, layout = buildMap {
         putAll(pad.layout - "A" - "B")
         pad.layout["A"]?.let { put("B", it) }

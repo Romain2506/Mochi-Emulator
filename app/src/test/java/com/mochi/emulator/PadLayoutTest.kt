@@ -30,8 +30,9 @@ class PadLayoutTest {
     @Test fun layoutsFitAndInputsAgree() {
         for (type in listOf("gb", "gbc", "gba", "nds")) {
             for ((width, height) in listOf(320 to 225, 412 to 300, 180 to 260, 192 to 140, 600 to 300)) {
-                for (side in Side.entries) for (scale in listOf(.8f, 1f, 1.2f)) {
-                    val keys = padKeys(type, side, width, height, scale, true, "A+B", emptyMap())
+                for (bottom in listOf(false, true)) for (side in Side.entries) for (scale in listOf(.8f, 1f, 1.2f)) {
+                    val keys = padKeys(type, side, width, height, scale, true, "A+B", emptyMap(), bottom)
+                    check(keys.filter { it.id == "START" || it.id == "L" }.all { (it.y > height / 2f) == bottom })
                     for (k in keys) {
                         check(k.x >= k.rx && k.x + k.rx <= width + .01f)
                         check(k.y >= k.ry && k.y + k.ry <= height + .01f)

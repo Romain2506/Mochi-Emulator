@@ -60,14 +60,16 @@ internal fun combos(type: String) = buildList {
 }
 
 internal fun padKeys(type: String, side: Side, w: Int, h: Int, scale: Float, swap: Boolean,
-    combo: String, layout: Map<String, Placement>): List<PadKey> = buildList {
+    combo: String, layout: Map<String, Placement>, bottomRow: Boolean = false): List<PadKey> = buildList {
     if (w <= 0 || h <= 0) return@buildList
     val span = if (side == Side.BOTH) w / 2f else w.toFloat()
     val shoulder = type == "gba" || type == "nds"
     val unit = min(span / 8.5f, h / 11.6f)
     val r = unit * scale
     val cy = h * (if (combo.isEmpty()) .61f else .65f)
-    val top = h * (if (combo.isEmpty()) .14f else .102f)
+    val middle = if (bottomRow) h - cy else cy
+    val rowOffset = h * (if (combo.isEmpty()) .14f else .102f)
+    val top = if (bottomRow) h - rowOffset else rowOffset
     fun key(name: String, x: Float, y: Float, rx: Float, ry: Float = rx) {
         val id = when {
             swap && name == "A" -> "B"
@@ -87,8 +89,8 @@ internal fun padKeys(type: String, side: Side, w: Int, h: Int, scale: Float, swa
         if (shoulder) key("L", span * .25f, top, topWidth, r * .87f)
         key("SELECT", span * (if (shoulder) .75f else .5f), top, topWidth, r * .83f)
         val radius = minOf(r * 3.45f, span * .46f, h * (if (combo.isEmpty()) .35f else .319f))
-        key("D", span * .5f, cy, radius)
-        if (combo in combos(type)) key(combo, span * .5f, h * .26f, r * 1.53f, min(r * .7f, h * .061f))
+        key("D", span * .5f, middle, radius)
+        if (combo in combos(type)) key(combo, span * .5f, h * (if (bottomRow) .74f else .26f), r * 1.53f, min(r * .7f, h * .061f))
     }
     if (side != Side.LEFT) {
         if (shoulder) key("R", w - span * .25f, top, topWidth, r * .87f)
@@ -97,14 +99,15 @@ internal fun padKeys(type: String, side: Side, w: Int, h: Int, scale: Float, swa
         if (type == "nds") {
             val gap = unit * 2.66f
             val radius = min(r * 1.34f, unit * 1.53f)
-            val center = min(cy, h - gap - radius - unit * .12f)
+            val edge = gap + radius + unit * .12f
+            val center = middle.coerceIn(edge, h - edge)
             key("X", x, center - gap, radius)
             key("Y", x - gap, center, radius)
             key("B", x, center + gap, radius)
             key("A", x + gap, center, radius)
         } else {
-            key("B", x - unit * 2.08f, cy + unit, r * 1.68f)
-            key("A", x + unit * 2.08f, cy - unit, r * 1.68f)
+            key("B", x - unit * 2.08f, middle + unit, r * 1.68f)
+            key("A", x + unit * 2.08f, middle - unit, r * 1.68f)
         }
     }
 }

@@ -15,6 +15,7 @@ internal class TouchPad(context: Context, private val session: Playback, private
     private var keys = emptyList<PadKey>()
     private var held = 0
     private var dragging: PadKey? = null
+    private var ghost: PadKey? = null
     private var offsetX = 0f
     private var offsetY = 0f
     var options = PadOptions()
@@ -26,6 +27,7 @@ internal class TouchPad(context: Context, private val session: Playback, private
     var editor: PadEditor? = null
         set(value) {
             if (field !== value) {
+                ghost = null
                 dragging = null
                 update(0)
             }
@@ -36,7 +38,7 @@ internal class TouchPad(context: Context, private val session: Playback, private
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = layoutKeys()
 
     private fun layoutKeys() {
-        keys = padKeys(session.game.type, side, width, height, options.size, options.swap, options.combo, options.layout)
+        keys = padKeys(session.game.type, side, width, height, options.size, options.swap, options.combo, options.layout, options.bottomRow)
         invalidate()
     }
 
@@ -47,13 +49,16 @@ internal class TouchPad(context: Context, private val session: Playback, private
     }
 
     override fun onDraw(canvas: Canvas) {
-        for (k in keys) {
+        val moving = ghost
+        val visible = if (moving == null) keys else keys.filterNot { it.id == moving.id } + moving
+        for (k in visible) {
             val x = k.x
             val y = k.y
             val r = k.ry
             val selected = editor?.selected == k.id
             val down = k.mask != 0 && held and k.mask == k.mask
             paint.color = when {
+                k === moving && keys.any { it.id != k.id && k.overlaps(it) } -> 0xffe86775.toInt()
                 selected -> 0xffffac94.toInt()
                 down -> 0xffcbb7ff.toInt()
                 k.mask in 1..2 -> if (options.peach) 0xffb84a40.toInt() else 0xff7453c8.toInt()
@@ -108,7 +113,7 @@ internal class TouchPad(context: Context, private val session: Playback, private
                     val current = keys.first { it.id == key.id }
                     val p = Placement(current.x / width, current.y / height, size)
                     val proposed = padKeys(session.game.type, side, width, height, options.size, options.swap,
-                        options.combo, options.layout + (key.id to p)).first { it.id == key.id }
+                        options.combo, options.layout + (key.id to p), options.bottomRow).first { it.id == key.id }
                     val fits = keys.none { it.id != key.id && proposed.overlaps(it) }
                     if (fits) edit.place(key.id, proposed.x / width, proposed.y / height, size)
                     fits
@@ -119,11 +124,19 @@ internal class TouchPad(context: Context, private val session: Playback, private
                 val key = dragging ?: return
                 val moved = key.copy(x = (event.x + offsetX).coerceIn(key.rx, width - key.rx),
                     y = (event.y + offsetY).coerceIn(key.ry, height - key.ry))
-                if (keys.none { it.id != key.id && moved.overlaps(it) }) {
-                    edit.place(key.id, moved.x / width, moved.y / height)
-                }
+                ghost = moved
+                invalidate()
             }
-            else -> dragging = null
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val moved = ghost
+                if (event.actionMasked == MotionEvent.ACTION_UP && moved != null &&
+                    keys.none { it.id != moved.id && moved.overlaps(it) }) {
+                    edit.place(moved.id, moved.x / width, moved.y / height)
+                }
+                ghost = null
+                dragging = null
+                invalidate()
+            }
         }
     }
 
