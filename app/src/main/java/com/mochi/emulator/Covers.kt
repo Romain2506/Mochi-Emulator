@@ -68,7 +68,7 @@ internal fun setCover(context: Context, id: String, uri: Uri) {
     opts.inJustDecodeBounds = false
     while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize.coerceAtLeast(1) > 768)
         opts.inSampleSize = opts.inSampleSize.coerceAtLeast(1) * 2
-    saveCover(coverFile(context, id), requireNotNull(decode()))
+    synchronized(CoverSearch::class.java) { saveCover(coverFile(context, id), requireNotNull(decode())) }
 }
 
 private fun saveCover(file: File, image: Bitmap) {
@@ -108,48 +108,68 @@ internal fun extractBanner(rom: File, dest: File) {
     }
 }
 
-// A title is sent only after the user chooses the online cover action.
-internal fun downloadCover(context: Context, game: Cartridge, title: String): Boolean {
-    val system = when (game.type) {
-        "gb" -> "Game_Boy"
-        "gbc" -> "Game_Boy_Color"
-        "gba" -> "Game_Boy_Advance"
-        "nds" -> "Nintendo_DS"
-        else -> return false
-    }
-    val stem = title.trim().replace(Regex("[^\\p{L}\\p{N} ()+.,!'_-]"), "_")
-    require(stem.length in 1..160)
-    val names = if ('(' in stem) listOf(stem) else listOf(stem, "$stem (France)", "$stem (Europe)", "$stem (USA)")
-    for (name in names) {
-        val url = java.net.URL("https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_$system/master/Named_Boxarts/${Uri.encode(name)}.png")
-        val request = url.openConnection() as javax.net.ssl.HttpsURLConnection
-        try {
-            request.instanceFollowRedirects = false
-            request.connectTimeout = 5000
-            request.readTimeout = 6000
-            if (request.responseCode == 404) continue
-            require(request.responseCode == 200)
-            val bytes = java.io.ByteArrayOutputStream()
-            request.inputStream.use { input ->
-                val buffer = ByteArray(8192)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    require(count > 0 && bytes.size() + count <= 4194304)
-                    bytes.write(buffer, 0, count)
-                }
+
+// Match locally. Only request catalogue paths, never ROM bytes or arbitrary user filenames.
+private fun fetchCoverData(url: String): ByteArray {
+    val request = java.net.URL(url).openConnection() as javax.net.ssl.HttpsURLConnection
+    try {
+        request.instanceFollowRedirects = false
+        request.connectTimeout = 5000
+        request.readTimeout = 6000
+        require(request.responseCode == 200)
+        val bytes = java.io.ByteArrayOutputStream()
+        request.inputStream.use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(count > 0 && bytes.size() + count <= 4194304)
+                bytes.write(buffer, 0, count)
             }
-            val raw = bytes.toByteArray()
-            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
-            require(opts.outMimeType == "image/png" && opts.outWidth in 1..4096 && opts.outHeight in 1..4096)
-            opts.inJustDecodeBounds = false
-            opts.inSampleSize = 1
-            while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize > 768) opts.inSampleSize *= 2
-            val bitmap = requireNotNull(BitmapFactory.decodeByteArray(raw, 0, raw.size, opts))
-            saveCover(coverFile(context, game.id), bitmap)
-            return true
-        } finally { request.disconnect() }
+        }
+        return bytes.toByteArray()
+    } finally { request.disconnect() }
+}
+
+internal class CoverSearch(private val context: Context) {
+    private val indices = mutableMapOf<String, CoverIndex>()
+    private fun catalogue(type: String, base: String): CoverIndex = indices.getOrPut(type) {
+        val cache = File(context.cacheDir, "covers-$type.txt")
+        if (cache.isFile && System.currentTimeMillis() - cache.lastModified() in 0L..604800000L) {
+            CoverIndex(cache.readLines())
+        } else {
+            val html = fetchCoverData(base).toString(Charsets.UTF_8)
+            val names = Regex("""href="([^"/]+)\.png"""").findAll(html)
+                .map { it.groupValues[1] }.filter { it.length in 1..512 && it.none { c -> c in "/?#\\\r\n" } }.toList()
+            require(names.isNotEmpty())
+            runCatching { cache.writeText(names.joinToString("\n")) }
+            CoverIndex(names)
+        }
     }
-    return false
+
+    fun download(game: Cartridge, title: String, replace: Boolean = false): Boolean {
+        val system = when (game.type) {
+            "gb" -> "Game Boy"
+            "gbc" -> "Game Boy Color"
+            "gba" -> "Game Boy Advance"
+            "nds" -> "Nintendo DS"
+            else -> return false
+        }
+        val base = "https://thumbnails.libretro.com/" + Uri.encode("Nintendo - $system") + "/Named_Boxarts/"
+        val name = catalogue(game.type, base).best(title) ?: return false
+        val raw = fetchCoverData(base + name + ".png")
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
+        require(opts.outMimeType == "image/png" && opts.outWidth in 1..4096 && opts.outHeight in 1..4096)
+        opts.inJustDecodeBounds = false
+        opts.inSampleSize = 1
+        while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize > 768) opts.inSampleSize *= 2
+        val dest = coverFile(context, game.id)
+        val image = requireNotNull(BitmapFactory.decodeByteArray(raw, 0, raw.size, opts))
+        synchronized(CoverSearch::class.java) {
+            if (!replace && dest.exists()) { image.recycle(); return false }
+            saveCover(dest, image)
+        }
+        return true
+    }
 }

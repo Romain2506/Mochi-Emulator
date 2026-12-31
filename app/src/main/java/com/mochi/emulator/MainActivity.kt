@@ -70,6 +70,28 @@ private fun Mochi(library: RomLibrary) {
         games = withContext(Dispatchers.IO) { library.list() }
     }
 
+    var autoCovers by remember { mutableStateOf(prefs.getBoolean("autoCovers", true)) }
+    val attempted = remember { mutableSetOf<String>() }
+    LaunchedEffect(change, autoCovers, active, busy, settings, games.map { it.id }) {
+        if (!autoCovers || busy || active != null || settings) return@LaunchedEffect
+        val search = CoverSearch(library.context)
+        val unavailable = mutableSetOf<String>()
+        for (game in games) {
+            if (game.cover?.extension == "cover" || game.id in attempted || game.type in unavailable) continue
+            val found = withContext(Dispatchers.IO) {
+                try { search.download(game, game.title) }
+                catch (_: java.io.IOException) { unavailable.add(game.type); false }
+                catch (_: IllegalArgumentException) { false }
+            }
+            attempted.add(game.id)
+            if (found) {
+                val file = coverFile(library.context, game.id)
+                games = games.map { if (it.id == game.id) it.copy(cover = file, revision = file.lastModified()) else it }
+            }
+            kotlinx.coroutines.delay(300)
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
         if (files.isEmpty()) return@rememberLauncherForActivityResult
         busy = true
@@ -143,6 +165,11 @@ private fun Mochi(library: RomLibrary) {
                             onBack = leaveSettings,
                             onLanguage = { french = it; prefs.edit().putBoolean("fr", it).apply() },
                             onVolume = { volume = it; prefs.edit().putFloat("volume", it).apply() },
+                            autoCovers = autoCovers, onCovers = {
+                                autoCovers = it
+                                attempted.clear()
+                                prefs.edit().putBoolean("autoCovers", it).apply()
+                            },
                             onDark = { dark = it; prefs.edit().putBoolean("dark", it).apply() },
                             onVibrate = { haptics = it; prefs.edit().putBoolean("vibrate", it).apply() },
                             onStats = { stats = it; prefs.edit().putBoolean("fps", it).apply() })
@@ -184,8 +211,8 @@ private fun Mochi(library: RomLibrary) {
                         title = { Text(t("Changer la jaquette", "Change cover")) },
                         text = {
                             Column {
-                                Text(t("Choisis un fichier ou envoie le titre ci-dessous à GitHub pour rechercher une jaquette Libretro. Une image trouvée remplacera la jaquette actuelle.",
-                                    "Choose a file or send the title below to GitHub for a Libretro cover. A match replaces the current cover."))
+                                Text(t("Choisis un fichier ou cherche ce titre dans le catalogue Libretro. Une image trouvée remplacera la jaquette actuelle.",
+                                    "Choose a file or search for this title in the Libretro catalogue. A match replaces the current cover."))
                                 OutlinedTextField(query, { query = it.take(160) }, singleLine = true,
                                     label = { Text(t("Titre et région", "Title and region")) })
                             }
@@ -194,7 +221,7 @@ private fun Mochi(library: RomLibrary) {
                             val title = query
                             coverGame = null
                             importTask {
-                                if (downloadCover(library.context, game, title)) t("Jaquette ajoutée", "Cover added")
+                                if (CoverSearch(library.context).download(game, title, replace = true)) t("Jaquette ajoutée", "Cover added")
                                 else t("Aucune correspondance. Essaie le titre officiel et la région.", "No match. Try the official title and region.")
                             }
                         }) { Text(t("En ligne", "Online")) } },

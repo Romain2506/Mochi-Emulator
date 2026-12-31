@@ -206,6 +206,7 @@ internal fun PairDialog(t: Labels, choices: List<Cartridge>, first: Cartridge?,
 
 @Composable
 internal fun SettingsPage(t: Labels, volume: Float, dark: Boolean, haptics: Boolean, stats: Boolean, wfc: Boolean,
+    autoCovers: Boolean, onCovers: (Boolean) -> Unit,
     onWifi: (Boolean) -> Unit,
     onBack: () -> Unit, onLanguage: (Boolean) -> Unit, onVolume: (Float) -> Unit,
     onDark: (Boolean) -> Unit, onVibrate: (Boolean) -> Unit, onStats: (Boolean) -> Unit) {
@@ -232,6 +233,9 @@ internal fun SettingsPage(t: Labels, volume: Float, dark: Boolean, haptics: Bool
             "Experimental. Enables Internet for DS games on next launch. The third party receives your IP address and game connection data. Only use trusted ROMs."))
         if (wfc) Text(t("Dans le jeu, ouvre les paramètres WFC et choisis le point d'accès melonDS avec DNS automatique. Si nécessaire, utilise 178.62.43.212. Puis rejoins tes amis depuis le jeu.",
             "In the game, choose the melonDS access point in WFC settings with automatic DNS. Use 178.62.43.212 if needed. Then join friends in-game."))
+        Preference(t("Jaquettes automatiques", "Automatic covers"), autoCovers, onCovers)
+        Text(t("Mochi cherche les jaquettes manquantes sur Libretro. Les noms sont comparés sur le téléphone. Aucune ROM n’est envoyée.",
+            "Mochi fetches missing covers from Libretro. Titles are matched locally. No ROMs are uploaded."))
         StorageSettings(t)
         Text(t("Les jeux et sauvegardes sont privés et locaux. Désinstaller Mochi efface ces copies.",
             "Games and saves are private and local. Uninstalling Mochi removes these copies."),

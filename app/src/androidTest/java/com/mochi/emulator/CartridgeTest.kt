@@ -223,6 +223,7 @@ class CartridgeTest {
         file.writeBytes(cartridge())
         val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
         val library = RomLibrary(context)
+        library.prefs.edit().putBoolean("autoCovers", false).apply()
         repeat(2) { library.import(uri) }
         assertEquals(1, library.list().count { it.title == "Probe" })
         fun tap(name: String) = ui.onNodeWithContentDescription(name).performClick()
