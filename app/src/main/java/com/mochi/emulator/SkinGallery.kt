@@ -29,7 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 
 @Composable
-private fun SkinSample(skin: Skin, wide: Boolean, modifier: Modifier) {
+internal fun SkinSample(skin: Skin, wide: Boolean, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(20.dp))) {
         SkinBackground(skin, Modifier.matchParentSize())
         Canvas(Modifier.matchParentSize()) {
@@ -53,11 +53,12 @@ private fun SkinSample(skin: Skin, wide: Boolean, modifier: Modifier) {
 }
 
 @Composable
-internal fun SkinGallery(t: Labels, prefs: SharedPreferences, games: List<Cartridge>, appearance: @Composable () -> Unit, initialTarget: String) {
+internal fun SkinGallery(t: Labels, prefs: SharedPreferences, games: List<Cartridge>, appearance: @Composable () -> Unit,
+    initialTarget: String, preview: String? = null) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf(prefs.getString("skin-all", null) ?: skins.first().name) }
+    var selected by rememberSaveable(preview) { mutableStateOf(preview ?: prefs.getString("skin-all", null) ?: skins.first().name) }
     val designs = remember(revision) {
         prefs.all.keys.filter { it.startsWith("design-") }.sorted().map {
             val id = it.removePrefix("design-")

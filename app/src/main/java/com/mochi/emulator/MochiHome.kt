@@ -58,7 +58,7 @@ internal fun MochiNavigation(t: Labels, tab: MochiTab, pick: (MochiTab) -> Unit,
 
 @Composable
 internal fun MochiHome(t: Labels, games: List<Cartridge>, name: String, onGames: () -> Unit,
-    onImport: () -> Unit, onPlay: (Cartridge) -> Unit) {
+    onImport: () -> Unit, onSkin: (String) -> Unit, onPlay: (Cartridge) -> Unit) {
     val prefs = RomLibrary(androidx.compose.ui.platform.LocalContext.current.applicationContext).prefs
     val recent = games.filter { it.played > 0 }.take(8)
     val favorite = games.filter { it.favorite }.take(12)
@@ -111,6 +111,22 @@ internal fun MochiHome(t: Labels, games: List<Cartridge>, name: String, onGames:
         if (prefs.getBoolean("showRecent", true)) GameShelf(t("Joués récemment","Recently played"),recent.drop(1),onPlay)
         if (prefs.getBoolean("showFavorites", true)) GameShelf(t("Favoris","Favourites"),favorite,onPlay)
         if (prefs.getBoolean("showUnplayed", true)) GameShelf(t("À essayer","Try next"),games.filter { it.played == 0L && !it.favorite }.take(8),onPlay)
+        if (games.isEmpty()) {
+            Text(t("Choisis tes commandes", "Choose your controls"), style = MaterialTheme.typography.titleLarge)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(listOf(0, 13, 30, 4, 17, 26, 2)) { index ->
+                    val skin = skins[index]
+                    Card({ onSkin(skin.name) }, Modifier.width(128.dp), shape = RoundedCornerShape(20.dp)) {
+                        SkinSample(skin, false, Modifier.fillMaxWidth().aspectRatio(.84f))
+                        Text(skin.name, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+            Text(t("GB, GBC, GBA et DS · Pour ajouter un dossier entier, ouvre Jeux puis touche le dossier +.",
+                "GB, GBC, GBA and DS · To import a folder, open Games and tap the folder + icon."),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (games.size > 1 && prefs.getBoolean("showRandom", true)) TextButton({ onPlay(games.random()) }, Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Casino,null)
             Spacer(Modifier.width(8.dp))

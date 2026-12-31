@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.mochi.emulator.designsystem.theme.MochiTheme
@@ -30,7 +31,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val library = RomLibrary(applicationContext)
-        setContent { Mochi(library) }
+        setContent {
+            Mochi(library) { lightBackground ->
+                val bars = WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = lightBackground
+                bars.isAppearanceLightNavigationBars = lightBackground
+            }
+        }
     }
 }
 
@@ -46,7 +53,7 @@ internal class Labels(val french: Boolean) {
 }
 
 @Composable
-private fun Mochi(library: RomLibrary) {
+private fun Mochi(library: RomLibrary, setLightBars: (Boolean) -> Unit) {
     val prefs = library.prefs
     var french by remember { mutableStateOf(prefs.getBoolean("fr", true)) }
     val t = remember(french) { Labels(french) }
@@ -55,6 +62,7 @@ private fun Mochi(library: RomLibrary) {
     var accent by remember { mutableIntStateOf(prefs.getInt("accent", 1).coerceIn(mochiAccents.indices)) }
     var tab by rememberSaveable { mutableStateOf(MochiTab.HOME) }
     var themeTarget by rememberSaveable { mutableStateOf("all") }
+    var previewSkin by rememberSaveable { mutableStateOf<String?>(null) }
     var details by remember { mutableStateOf<Cartridge?>(null) }
     var volume by remember { mutableFloatStateOf(prefs.getFloat("volume", .7f)) }
     var haptics by remember { mutableStateOf(prefs.getBoolean("vibrate", true)) }
@@ -193,6 +201,8 @@ private fun Mochi(library: RomLibrary) {
                             onStats = { stats = it; prefs.edit().putBoolean("fps", it).apply() })
         }
         val session = active
+        val lightBars = session == null && MaterialTheme.colorScheme.background.luminance() > .5f
+        SideEffect { setLightBars(lightBars) }
         Surface(Modifier.fillMaxSize(), color = if (session != null) Color.Black else MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 when {
@@ -205,7 +215,7 @@ private fun Mochi(library: RomLibrary) {
                             onFailure = { leave(); failed = true },
                             onExit = { leave() }, settings = showSettings)
                     }
-                    else -> MochiNavigation(t, tab, { themeTarget = "all"; tab = it }) {
+                    else -> MochiNavigation(t, tab, { themeTarget = "all"; previewSkin = null; tab = it }) {
                         when (tab) {
                             MochiTab.HOME -> {
                                 var greeting by remember { mutableStateOf(DsProfile.read(prefs).name) }
@@ -216,10 +226,12 @@ private fun Mochi(library: RomLibrary) {
                                     prefs.registerOnSharedPreferenceChangeListener(listener)
                                     onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
                                 }
-                                MochiHome(t, games, greeting, { tab = MochiTab.GAMES }, { if (!busy) picker.launch(arrayOf("*/*")) }) { launch(it, null) }
+                                MochiHome(t, games, greeting, { tab = MochiTab.GAMES },
+                                    onImport = { if (!busy) picker.launch(arrayOf("*/*")) },
+                                    onSkin = { previewSkin = it; tab = MochiTab.THEMES }) { launch(it, null) }
                                 Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) { SnackbarHost(snackbar) }
                             }
-                            MochiTab.THEMES -> SkinGallery(t, prefs, games, appearance, themeTarget)
+                            MochiTab.THEMES -> SkinGallery(t, prefs, games, appearance, themeTarget, previewSkin)
                             MochiTab.SETTINGS -> showSettings { tab = MochiTab.HOME }
                             MochiTab.GAMES -> LibraryPage(t, games, busy, snackbar,
                         onSettings = { tab = MochiTab.SETTINGS },

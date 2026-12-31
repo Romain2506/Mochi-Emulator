@@ -17,6 +17,18 @@ import java.nio.ByteBuffer
 class CartridgeTest {
     @get:Rule val ui = createEmptyComposeRule()
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
+    private fun snapshot(name: String) {
+        ui.waitForIdle()
+        val automation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+        val bitmap = automation.takeScreenshot() ?: return
+        try {
+            File(context.cacheDir, "$name.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
     private val screen = ByteBuffer.allocateDirect(240 * 160 * 4)
     private val audio = ByteBuffer.allocateDirect(4096)
 
@@ -239,6 +251,7 @@ class CartridgeTest {
                 ui.onNodeWithText("Catalogue").assertDoesNotExist()
                 ui.onNodeWithText("Importer").assertExists()
                 ui.onNodeWithText("Paramètres").performClick()
+                snapshot("settings")
                 ui.onNodeWithText("Bibliothèque").performScrollTo().performClick()
                 ui.onNodeWithText("Grille compacte").performScrollTo().performClick()
                 ui.waitUntil(5000) { prefs.getBoolean("denseGrid", false) != original }
@@ -289,6 +302,7 @@ class CartridgeTest {
             ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("Probe").assertExists()
             ui.onNodeWithText("Sauvegarde rapide").assertExists()
+            snapshot("menu-portrait")
             val landscape = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             scenario.onActivity { it.requestedOrientation = landscape }
             ui.waitUntil(10000) {
@@ -296,6 +310,7 @@ class CartridgeTest {
                 val multiplayer = ui.onAllNodesWithText("Multijoueur").fetchSemanticsNodes().singleOrNull()
                 save != null && multiplayer != null && save.boundsInRoot.right < multiplayer.boundsInRoot.left
             }
+            snapshot("menu-landscape")
             scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
             ui.onNodeWithText("Multijoueur").performScrollTo().performClick()
             ui.onNodeWithText("Activer pour cette ROM").assertIsOn().performClick()
