@@ -1,6 +1,9 @@
 package com.mochi.emulator
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -40,9 +43,12 @@ internal fun MochiNavigation(t: Labels, tab: MochiTab, pick: (MochiTab) -> Unit,
             Box(Modifier.weight(1f)) { content() }
         } else Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) { content() }
-            NavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, windowInsets = WindowInsets(0, 0, 0, 0)) {
                 items.forEach { (page, label, icon) ->
-                    NavigationBarItem(tab == page, { pick(page) }, { Icon(icon, null) }, label = { Text(label, maxLines = 1) })
+                    NavigationBarItem(tab == page, { pick(page) }, { Icon(icon, null) },
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                        label = { Text(label, maxLines = 1) })
                 }
             }
         }
@@ -58,33 +64,49 @@ internal fun MochiHome(t: Labels, games: List<Cartridge>, name: String, onGames:
     var stats by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(if (name.isBlank() || name == "Mochi") "Mochi" else t("Salut, $name", "Hi, $name"),
-            style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
-            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                val last = recent.firstOrNull()
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(last?.title ?: t("Ta bibliothèque", "Your library"),
-                        style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Button(onClick = { if (last == null) onGames() else onPlay(last) }) {
-                        Icon(Icons.Default.PlayArrow, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (last == null) t("Mes jeux", "My games") else t("Reprendre", "Resume"))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.mochi_mascot),null,Modifier.size(62.dp))
+            Text("Mochi",Modifier.weight(1f).padding(start = 8.dp),style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Black)
+            FilledTonalIconButton({ captures = true }) { Icon(Icons.Default.PhotoLibrary,t("Captures","Screenshots")) }
+            FilledTonalIconButton({ stats = true }) { Icon(Icons.Default.QueryStats,t("Statistiques","Statistics")) }
+        }
+        if (name.isNotBlank() && name != "Mochi") Text(t("Salut $name","Hi $name"),
+            style = MaterialTheme.typography.headlineSmall)
+        val last = recent.firstOrNull()
+        Surface(shape = RoundedCornerShape(34.dp,18.dp,34.dp,18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (last != null) GameArt(last,Modifier.size(104.dp))
+                Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(last?.displayName ?: t("Ta bibliothèque","Your library"),
+                        style = MaterialTheme.typography.titleLarge,maxLines = 2,overflow = TextOverflow.Ellipsis)
+                    if (last != null) Text(last.type.uppercase(),style = MaterialTheme.typography.labelLarge)
+                    Button(onClick = { if (last == null) onGames() else onPlay(last) },
+                        colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xff371634),
+                            contentColor = androidx.compose.ui.graphics.Color.White),
+                        contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        Icon(Icons.Default.PlayArrow,null)
+                        Text(if (last == null) t("Mes jeux","My games") else t("Reprendre","Resume"))
                     }
                 }
-                Image(painterResource(R.drawable.mochi_mascot), null, Modifier.size(82.dp))
             }
         }
-        GameShelf(t("Joués récemment", "Recently played"), recent, onPlay)
-        GameShelf(t("Favoris", "Favourites"), favorite, onPlay)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onCatalogue, Modifier.weight(1f)) { Text(t("Catalogue", "Catalogue")) }
-            OutlinedButton({ stats = true }, Modifier.weight(1f)) { Text(t("Statistiques", "Statistics")) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilledTonalButton(onCatalogue,Modifier.weight(1f)) {
+                Icon(Icons.Default.Storefront,null)
+                Spacer(Modifier.width(6.dp))
+                Text("Catalogue")
+            }
+            if (last != null) OutlinedButton(onGames,Modifier.weight(1f)) { Text(t("Mes jeux","My games")) }
         }
-        OutlinedButton({ captures = true }, Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.PhotoLibrary, null)
-            Spacer(Modifier.width(6.dp))
-            Text(t("Captures d’écran", "Screenshots"))
+        GameShelf(t("Joués récemment","Recently played"),recent.drop(1),onPlay)
+        GameShelf(t("Favoris","Favourites"),favorite,onPlay)
+        GameShelf(t("À essayer","Try next"),games.filter { it.played == 0L && !it.favorite }.take(8),onPlay)
+        if (games.size > 1) TextButton({ onPlay(games.random()) }, Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Casino,null)
+            Spacer(Modifier.width(8.dp))
+            Text(t("Surprends-moi","Surprise me"))
         }
     }
     if (captures) CaptureGallery(t) { captures = false }
@@ -101,12 +123,27 @@ private fun GameShelf(title: String, games: List<Cartridge>, play: (Cartridge) -
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(games, key = { it.id }) { game ->
             Card(onClick = { play(game) }, modifier = Modifier.width(116.dp)) {
-                Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
-                    if (game.cover != null) AsyncImage(game.cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                    else Icon(Icons.Default.SportsEsports, null)
-                }
-                Text(game.title, Modifier.padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                GameArt(game,Modifier.fillMaxWidth().aspectRatio(1f))
+                Text(game.displayName, Modifier.padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+@Composable
+internal fun GameArt(game: Cartridge, modifier: Modifier) {
+    Box(modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer),
+        contentAlignment = Alignment.Center) {
+        if (game.cover != null) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val request = remember(game.cover,game.revision) {
+                coil.request.ImageRequest.Builder(context).data(game.cover).memoryCacheKey(game.id + "-" + game.revision).build()
+            }
+            AsyncImage(request,game.displayName,Modifier.fillMaxSize(),contentScale = ContentScale.Fit)
+        } else {
+            SkinBackground(skins[(game.id.hashCode() and Int.MAX_VALUE) % skins.size], Modifier.matchParentSize())
+            Surface(shape = RoundedCornerShape(10.dp),color = androidx.compose.ui.graphics.Color(0xce311730)) {
+                Text(game.type.uppercase(),Modifier.padding(8.dp),color = androidx.compose.ui.graphics.Color.White,fontWeight = FontWeight.Bold)
             }
         }
     }

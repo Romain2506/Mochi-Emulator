@@ -44,7 +44,7 @@ internal class MochiFiles(private val context: Context) {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: Docs.getTreeDocumentId(tree).substringAfterLast('/').substringAfterLast(':')
         val home = if (selected.equals("Mochi Emulator", ignoreCase = true)) base else directory(base, "Mochi Emulator")
-        for (dir in listOf("ROMs", "Saves", "Captures", "Parametres")) directory(home, dir)
+        for (dir in listOf("ROMs", "Saves", "Captures", "Parametres", "Themes")) directory(home, dir)
         resolver.takePersistableUriPermission(tree, flags)
         val old = root
         prefs.edit().putString("mochiTree", home.toString()).apply()
@@ -103,6 +103,13 @@ internal class MochiFiles(private val context: Context) {
                 }
             }
         }
+    }
+
+    fun exportSkin(id: String, skin: Skin) {
+        val home = root ?: return
+        val directory = directory(home, "Themes")
+        val target = requireNotNull(Docs.createDocument(resolver, directory, "application/octet-stream", "Mochi-$id.mochiskin"))
+        skin.export(requireNotNull(resolver.openOutputStream(target)))
     }
 
     fun writeSettings(data: String) {

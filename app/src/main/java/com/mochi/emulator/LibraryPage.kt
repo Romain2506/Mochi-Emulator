@@ -3,11 +3,10 @@ package com.mochi.emulator
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +41,7 @@ private fun Action(icon: ImageVector, label: String, click: () -> Unit) {
 @Composable
 internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snackbar: SnackbarHostState,
     onSettings: () -> Unit, onCatalogue: () -> Unit, onImport: () -> Unit, onFavorite: (Cartridge) -> Unit,
-    onFolder: () -> Unit, onScan: (() -> Unit)?, onCover: (Cartridge) -> Unit,
+    onFolder: () -> Unit, onScan: (() -> Unit)?, onCover: (Cartridge) -> Unit, onDetails: (Cartridge) -> Unit,
     onPlay: (Cartridge) -> Unit, onLink: () -> Unit) {
     val prefs = RomLibrary(LocalContext.current.applicationContext).prefs
     var offer by remember { mutableStateOf(!prefs.contains("mochiTree") && !prefs.getBoolean("folderOffered", false)) }
@@ -90,16 +88,11 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     Image(painterResource(R.drawable.mochi_mascot), null, Modifier.size(40.dp))
                     Text("Mochi", Modifier.weight(1f).padding(start = 8.dp),
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    if (!busy && games.isNotEmpty()) Action(Icons.Default.Add, t.importRoms, onImport)
                     if (!busy) Action(Icons.Default.CreateNewFolder, t("Importer un dossier", "Import a folder")) { folderInfo = true }
                     Action(Icons.Default.Search, t.search) { searching = true }
                     Action(Icons.Default.Settings, t.settings, onSettings)
                 }
-            }
-        },
-        floatingActionButton = {
-            if (games.isNotEmpty() && !busy && !multi) {
-                ExtendedFloatingActionButton(onClick = onImport, icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text(t.importRoms) })
             }
         }) { content ->
         @Composable fun folderOffer() {
@@ -133,18 +126,19 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     OutlinedButton(enabled = !busy, onClick = { folderInfo = true }) {
                         Text(t("Importer un dossier", "Import a folder"))
                     }
+                    TextButton(onClick = onCatalogue) { Text("Catalogue") }
                     folderOffer()
                     Text("GB  ·  GBC  ·  GBA  ·  NDS", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.labelLarge)
                     Text(t("ZIP accepté si la ROM est le premier fichier.", "ZIP supported with a ROM as its first file."),
                         style = MaterialTheme.typography.bodySmall)
                 }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(!favorites && !multi, { multi = false; favorites = false }, { Text(t("Tous", "All") + " · " + games.size) })
                     FilterChip(favorites && !multi, { multi = false; favorites = true }, { Text(t("Favoris", "Favorites")) })
                     FilterChip(multi, { multi = true; favorites = false }, { Text(t("Multijoueur", "Multiplayer")) })
                 }
-                if (!multi) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!multi) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("gb", "gbc", "gba", "nds").forEach { type ->
                         FilterChip(console == type, { console = if (console == type) "" else type },
                             label = { Text(type.uppercase()) })
@@ -163,15 +157,17 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                 else if (listMode) LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
                     items(visible, key = { it.id }) { game ->
                         Card(onClick = { onPlay(game) }, Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            ListItem(headlineContent = { Text(game.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            ListItem(headlineContent = { Text(game.displayName, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = { Text(game.type.uppercase()) },
                                 leadingContent = {
                                     if (game.cover != null) AsyncImage(game.cover, null, Modifier.size(44.dp))
                                     else Icon(Icons.Default.SportsEsports, null)
                                 },
-                                trailingContent = { IconButton({ onFavorite(game) }) {
+                                trailingContent = { Row {
+                                    Action(Icons.Default.Info, t("Fiche du jeu", "Game details")) { onDetails(game) }
+                                    IconButton({ onFavorite(game) }) {
                                     Icon(if (game.favorite) Icons.Default.Star else Icons.Default.StarBorder, t("Favori", "Favourite"))
-                                } })
+                                } } })
                         }
                     }
                 }
@@ -180,37 +176,25 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp)) {
                     items(visible, key = { it.file.name }) { game ->
                         Card(onClick = { onPlay(game) }, shape = RoundedCornerShape(20.dp)) {
-                            val accent = when (game.type) {
-                                "gba" -> Color(0xff544294)
-                                "gbc" -> Color(0xff923461)
-                                "nds" -> Color(0xff27558c)
-                                else -> Color(0xff256451)
-                            }
-                            Box(Modifier.fillMaxWidth().height(158.dp)
-                                .background(Brush.linearGradient(listOf(accent, Color(0xff19182c))))) {
-                                val cover = game.cover
-                                if (cover != null) {
-                                    val context = LocalContext.current
-                                    val request = remember(cover, game.revision) {
-                                        ImageRequest.Builder(context).data(cover)
-                                            .memoryCacheKey(game.id + "-" + game.revision).build()
-                                    }
-                                    AsyncImage(request, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                } else Icon(Icons.Default.PlayCircle, null, tint = Color.White,
-                                    modifier = Modifier.align(Alignment.Center).size(48.dp))
-                                Text(game.type.uppercase(), Modifier.background(Color(0x99000000)).padding(8.dp),
+                            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                GameArt(game,Modifier.matchParentSize())
+                                if (game.cover != null) Text(game.type.uppercase(), Modifier.background(Color(0xb0371634),
+                                    RoundedCornerShape(bottomEnd = 12.dp)).padding(8.dp),
                                     color = Color.White, fontWeight = FontWeight.Bold)
                                 IconButton(onClick = { onCover(game) }, enabled = !busy,
                                     modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x88000000), RoundedCornerShape(14.dp))) {
                                     Icon(Icons.Default.AddPhotoAlternate, t("Modifier la jaquette", "Change cover"), tint = Color.White)
                                 }
-                                IconButton(onClick = { onFavorite(game) }, modifier = Modifier.align(Alignment.TopEnd)) {
+                                IconButton(onClick = { onFavorite(game) }, modifier = Modifier.align(Alignment.TopEnd).background(Color(0x88371634),RoundedCornerShape(15.dp))) {
                                     Icon(if (game.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                         t("Favori", "Favorite"), tint = if (game.favorite) Color(0xffffa7be) else Color.White)
                                 }
                             }
-                            Text(game.title, Modifier.padding(12.dp), fontWeight = FontWeight.SemiBold, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(game.displayName, Modifier.weight(1f).padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
+                                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Action(Icons.Default.MoreVert,t("Fiche du jeu", "Game details")) { onDetails(game) }
+                            }
                         }
                     }
                 }
@@ -267,10 +251,13 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
         t("Profil Nintendo DS", "Nintendo DS profile") to Icons.Default.Badge,
         t("Stockage", "Storage") to Icons.Default.Folder,
         t("Codes de triche", "Cheat codes") to Icons.Default.Code,
-        t("À propos", "About") to Icons.Default.Info
+        t("À propos", "About") to Icons.Default.Info,
+        t("Téléchargements","Downloads") to Icons.Default.Download
     )
     BackHandler(page >= 0) { page = -1 }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+    val scroll = rememberScrollState()
+    LaunchedEffect(page) { scroll.scrollTo(0) }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Action(Icons.AutoMirrored.Filled.ArrowBack, t.back) { if (page >= 0) page = -1 else onBack() }
@@ -280,14 +267,37 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
             -1 -> {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(t.search) }, leadingIcon = { Icon(Icons.Default.Search, null) })
-                sections.forEachIndexed { index, (label, icon) ->
-                    if (label.contains(query.trim(), ignoreCase = true)) FilledTonalButton(
-                        { page = index }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large
-                    ) {
-                        Icon(icon, null)
-                        Spacer(Modifier.width(10.dp))
-                        Text(label, Modifier.weight(1f))
-                        Icon(Icons.Default.ChevronRight, null)
+                val summaries = listOf(
+                    (if (t.french) "Français" else "English") + "   ·   " + t.sound + " " + (volume*100).toInt() + " %",
+                    t("Couleurs, mode sombre et OLED","Colours, dark mode and OLED"),
+                    if (multiplayer) "Link  •  Wiimmfi" else t("Désactivé","Off"),
+                    DsProfile.read(prefs).name,
+                    t("Dossiers, jaquettes et sauvegardes","Folders, covers and saves"),
+                    t("Gérer les codes par jeu","Manage codes per game"),
+                    t("Version et code source","Version and source"),
+                    if (prefs.getBoolean("catalogWifi",false)) "Wi-Fi" else t("Wi-Fi et données mobiles","Wi-Fi and mobile data")
+                )
+                val matches = sections.indices.filter { (sections[it].first + " " + summaries[it]).contains(query.trim(),true) }
+                if (matches.isEmpty()) Text(t("Aucun réglage trouvé","No matching settings"))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (index in matches) {
+                        val (label,icon) = sections[index]
+                        val first = if (index == matches.first()) 24.dp else 6.dp
+                        val last = if (index == matches.last()) 24.dp else 6.dp
+                        Surface({ page = index },shape = RoundedCornerShape(first,first,last,last),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(40.dp).clip(RoundedCornerShape(15.dp))
+                                    .background(Color(mochiAccents[index%4+1]!!)),contentAlignment = Alignment.Center) {
+                                    Icon(icon,null,tint = Color(0xff3e1d40))
+                                }
+                                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                    Text(label,fontWeight = FontWeight.Bold)
+                                    Text(summaries[index],style = MaterialTheme.typography.bodySmall)
+                                }
+                                Icon(Icons.Default.ChevronRight,null)
+                            }
+                        }
                     }
                 }
             }
@@ -322,6 +332,7 @@ internal fun SettingsPage(t: Labels, volume: Float, haptics: Boolean, stats: Boo
                     "Games and saves are private and local. Uninstalling Mochi removes these copies."),
                     style = MaterialTheme.typography.bodySmall)
             }
+            7 -> TransferSettings(t, prefs)
             5 -> CheatSettings(t, games, prefs)
             6 -> {
                 val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }

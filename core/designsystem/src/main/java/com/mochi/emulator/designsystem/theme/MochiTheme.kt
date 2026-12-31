@@ -206,13 +206,28 @@ fun MochiTheme(
         themeMode == ThemeMode.SYSTEM && darkTheme
     val accent = accentColor?.let { Color(it) }
     val colorScheme = if (accent == null) baseScheme else {
-        val ink = Color(0xff21162b)
+        val ink = Color(0xff371634)
+        val blush = Color(0xfffff2f7)
+        val night = Color(0xff221823)
+        val oled = themeMode == ThemeMode.AMOLED
         baseScheme.copy(
+            surface = if (oled) Color.Black else if (darkPalette) night else blush,
+            background = if (oled) Color.Black else if (darkPalette) Color(0xff1a101e) else blush,
+            onBackground = if (darkPalette) blush else ink,
+            onSurface = if (darkPalette) blush else ink,
+            onSurfaceVariant = if (darkPalette) Color(0xffe6c8dc) else Color(0xff67465e),
+            surfaceContainer = if (darkPalette) Color(0xff342339) else Color(0xffffe3ee),
+            surfaceContainerHigh = if (darkPalette) Color(0xff432d48) else Color(0xffffebf2),
+            surfaceContainerHighest = if (darkPalette) Color(0xff503858) else Color(0xfff6dffa),
+            outline = if (darkPalette) Color(0xffc7a6bb) else Color(0xff8a627b),
+            outlineVariant = if (darkPalette) Color(0xff68485f) else Color(0xffe8cbdf),
+            tertiary = if (darkPalette) Color(0xffe2b9ff) else Color(0xff754487),
+            secondary = if (darkPalette) Color(0xffe5b6fb) else Color(0xff744186),
             primary = if (darkPalette) accent else ink,
             onPrimary = if (darkPalette) ink else Color.White,
             primaryContainer = accent,
             onPrimaryContainer = ink,
-            secondaryContainer = if (darkPalette) baseScheme.surfaceContainerHigh else accent.copy(alpha = 1f),
+            secondaryContainer = if (darkPalette) Color(0xff503455) else Color(0xffefd5fa),
             onSecondaryContainer = if (darkPalette) baseScheme.onSurface else ink
         )
     }
@@ -314,105 +329,105 @@ val LocalAccentColor = staticCompositionLocalOf { null as Color? }
 
 val MochiTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W700,
         fontSize = 57.sp,
         lineHeight = 64.sp,
         letterSpacing = -0.25.sp
     ),
     displayMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W700,
         fontSize = 45.sp,
         lineHeight = 52.sp,
         letterSpacing = 0.sp
     ),
     displaySmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.W600,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.W800,
         fontSize = 36.sp,
         lineHeight = 44.sp,
         letterSpacing = 0.sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.W600,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.W800,
         fontSize = 32.sp,
         lineHeight = 40.sp,
         letterSpacing = 0.sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.W600,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.W800,
         fontSize = 28.sp,
         lineHeight = 36.sp,
         letterSpacing = 0.sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.W600,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.W800,
         fontSize = 24.sp,
         lineHeight = 32.sp,
         letterSpacing = 0.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.W600,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.W800,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = 0.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W500,
         fontSize = 16.sp,
         lineHeight = 24.sp,
         letterSpacing = 0.15.sp
     ),
     titleSmall = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W500,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W400,
         fontSize = 16.sp,
         lineHeight = 24.sp,
         letterSpacing = 0.5.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W400,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.25.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W400,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.4.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W500,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W500,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.5.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.W500,
         fontSize = 11.sp,
         lineHeight = 16.sp,

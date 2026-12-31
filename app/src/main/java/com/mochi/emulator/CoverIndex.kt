@@ -10,6 +10,16 @@ internal class CoverIndex(paths: List<String>) {
         .replace(prefix, "").replace(editions, ""), Normalizer.Form.NFD)
         .lowercase().replace(extra, "")
 
+    private val aliases = mapOf(
+        "pokemonemeraude" to "pokemonversionemeraude",
+        "pokemonemerald" to "pokemonemeraldversion",
+        "pokemonred" to "pokemonredversion",
+        "pokemonrouge" to "pokemonversionrouge",
+        "pokemonnoir" to "pokemonversionnoire",
+        "pokemonnoire" to "pokemonversionnoire",
+        "pokemonblanche" to "pokemonversionblanche"
+    )
+
     private val files = paths.associateBy {
         java.net.URLDecoder.decode(it.replace("+", "%2B"), "UTF-8")
     }
@@ -18,7 +28,7 @@ internal class CoverIndex(paths: List<String>) {
     fun best(title: String): String? {
         val wanted = key(title)
         if (wanted.isEmpty()) return null
-        val options = matches[wanted] ?: return null
+        val options = matches[wanted] ?: matches[aliases[wanted]] ?: return null
         val regions = listOf("France", "Europe", "USA", "World", "Japan")
         val region = regions.firstOrNull { title.contains("($it)", true) }
         val best = options.minByOrNull { name ->

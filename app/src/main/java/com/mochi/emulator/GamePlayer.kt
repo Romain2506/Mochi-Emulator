@@ -127,8 +127,12 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
     }
     fun turbo(active: Boolean) { speed = active; session.turbo = active }
 
-    CompositionLocalProvider(LocalPad provides pad, LocalEditor provides editor) {
-        Column(Modifier.fillMaxSize().background(Color(0xff10121b))) {
+    val skin = remember(game.id) { context.skin(prefs, prefs.skinKey(game)) }
+    CompositionLocalProvider(LocalPad provides pad, LocalEditor provides editor, LocalSkin provides skin) {
+        Box(Modifier.fillMaxSize().background(Color(skin.base))) {
+            SkinBackground(skin, Modifier.matchParentSize())
+        }
+        Column(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val wide = maxWidth > maxHeight
                 val controlsHeight = minOf(maxHeight * (.39f * padScale), 300.dp * padScale)
@@ -198,7 +202,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
                                     Text("Menu", maxLines = 1)
                                     if (showFps) Text("$fps FPS", style = MaterialTheme.typography.labelSmall)
                                 }
-                                if (speed) Text("×2", Modifier.padding(start = 4.dp), color = Color(0xffffad95))
+                                if (speed) Text("×2", Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.onSecondaryContainer)
                             }
                             "fast" -> Shortcut(size, Icons.Default.FastForward, t("Vitesse ×2", "Double speed"), ready, speed) { turbo(!speed) }
                             "capture" -> Shortcut(size, Icons.Default.PhotoCamera, t("Capture", "Screenshot"), ready) { capture() }
@@ -355,10 +359,12 @@ private fun Display(session: Playback, player: Int, modifier: Modifier) {
 private fun Pad(session: Playback, player: Int, side: Side, vibrate: Boolean, modifier: Modifier) {
     val pad = LocalPad.current
     val edit = LocalEditor.current
+    val skin = LocalSkin.current
     AndroidView(modifier = modifier.alpha(if (edit != null) 1f else pad.opacity), factory = { context ->
         TouchPad(context, session, player, side, vibrate)
     }, update = {
         it.vibrate = vibrate
+        it.skin = skin
         it.options = pad
         it.editor = edit
     })

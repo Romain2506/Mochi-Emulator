@@ -117,7 +117,13 @@ Le mode DS utilise un interpréteur optimisé et le moteur 3D logiciel sur un fi
 
 Accueil, Jeux, Thèmes et Paramètres se partagent la navigation. Sur une fenêtre large, la navigation passe sur le côté. Les jeux se filtrent par console et s’affichent en liste ou en grille. Les thèmes clair, sombre, système et OLED disposent d’accents réglables.
 
-Le catalogue propose 2048 pour Game Boy depuis le lien de son auteur. Le téléchargement direct est limité à cette version de 32 Kio et contrôlé par empreinte SHA-256 et par validation de l’en-tête. Le choix Wi-Fi uniquement s’applique au téléchargement. L’import de fichiers et dossiers reste disponible depuis Jeux.
+Depuis **Accueil → Catalogue**, recherche un titre, un genre, une année ou un auteur. Les fiches proviennent des dépôts de [Homebrew Hub](https://github.com/gbdev/homebrewhub/blob/main/DATABASES.md), GB/GBC au commit `85f81ef3` et GBA au commit `5959586d`. Le fichier `app/src/main/assets/homebrew.json` contient une fiche JSON par version et conserve les auteurs, licences, liens sources et identifiants Git des fichiers. Les descriptions françaises sont éditoriales et la note sur dix est personnelle. Les fichiers de jeu sont téléchargés sur demande. Les jeux DS restent importables depuis Jeux.
+
+**Paramètres → Téléchargements** contrôle le Wi-Fi, la confirmation hors Wi-Fi, les illustrations et les notifications. Le planificateur Android traite les demandes en série sur le même hôte. Ouvre **Catalogue → Transferts** puis une fiche pour suspendre ou reprendre. Les fichiers temporaires de plus de sept jours sont nettoyés au prochain transfert. La reprise utilise un ETag fort et un intervalle de données confirmé par le serveur. Chaque installation vérifie taille, identifiant d’objet Git et en-tête, puis utilise le stockage privé et la déduplication SHA-256 de la bibliothèque.
+
+Dans **Thèmes**, sélectionne un modèle, choisis tous les jeux, une console ou une ROM, puis touche **Appliquer**. Les options spécifiques au jeu sont prioritaires. Le crayon crée une variante. L’import accepte des images PNG, JPEG ou WebP, les archives Mochi contenant `skin.json` et éventuellement `background.png`, ainsi que les fonds PNG de certaines archives Delta. Les coordonnées tactiles et les PDF Delta ne sont pas importés. Les créations sont copiées vers **Themes** si le dossier partagé est configuré. L’export manuel produit un fichier **.mochiskin**.
+
+Dans le menu multijoueur DS, **Actualiser** recherche la colonne Online de la table publique Wiimmfi. Si le site demande une validation, **Joueurs Wiimmfi** ouvre la page officielle dans le navigateur. Les cookies restent dans le navigateur.
 
 Paramètres → Profil Nintendo DS modifie le pseudo, la date d’anniversaire, la couleur, la langue et le message du firmware généré par melonDS à la prochaine ouverture d’un jeu. Codes de triche permet de gérer les groupes par ROM. Leur activation reste dans le menu en jeu.
 

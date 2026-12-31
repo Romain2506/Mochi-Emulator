@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.RandomAccessFile
 
@@ -30,6 +31,50 @@ private val notes = mapOf(
     "IRA" to "IRAJ · Pokémon Black / White",
     "ADA" to "ADAJ · Pokémon Diamond / Pearl / Platinum / HeartGold / SoulSilver",
 )
+
+@Composable
+internal fun WiimmfiPlayers(t: Labels, game: Cartridge) {
+    val context = LocalContext.current
+    val code by produceState("",game.id) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { RandomAccessFile(game.file,"r").use { file ->
+                file.seek(12)
+                val bytes = ByteArray(4)
+                file.readFully(bytes)
+                String(bytes,Charsets.US_ASCII)
+            } }.getOrDefault("")
+        }
+    }
+    var count by remember(game.id) { mutableStateOf<Int?>(null) }
+    var checked by remember(game.id) { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Text(support(code,t),style = MaterialTheme.typography.bodyMedium)
+    if (checked) Text(count?.let { t("$it en ligne au dernier relevé","$it online at last check") }
+        ?: t("Nombre indisponible. Consulte la page Wiimmfi.","Count unavailable. Open Wiimmfi."))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton({
+            loading = true
+            scope.launch {
+                count = withContext(Dispatchers.IO) {
+                    runCatching { onlineCount(fetchPublicData("https://wiimmfi.de/stat").toString(Charsets.UTF_8),code) }.getOrNull()
+                }
+                checked = true
+                loading = false
+            }
+        },enabled = !loading && code.length == 4) {
+            if (loading) CircularProgressIndicator(Modifier.size(18.dp))
+            else Text(t("Actualiser","Refresh"))
+        }
+        FilledTonalButton({
+            val intent = Intent(Intent.ACTION_VIEW,Uri.parse("https://wiimmfi.de/stat"))
+            intent.putExtras(android.os.Bundle().apply { putBinder("android.support.customtabs.extra.SESSION",null) })
+            runCatching { context.startActivity(intent) }.onFailure {
+                Toast.makeText(context,t("Navigateur indisponible","Browser unavailable"),Toast.LENGTH_SHORT).show()
+            }
+        }) { Text(t("Joueurs Wiimmfi","Wiimmfi players")) }
+    }
+}
 
 private fun support(code: String, t: Labels): String {
     val group = when (val prefix = code.take(3)) {

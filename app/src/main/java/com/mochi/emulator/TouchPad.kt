@@ -18,6 +18,12 @@ internal class TouchPad(context: Context, private val session: Playback, private
     private var ghost: PadKey? = null
     private var offsetX = 0f
     private var offsetY = 0f
+    var skin = skins.first()
+        set(value) {
+            if (value == field) return
+            field = value
+            invalidate()
+        }
     var options = PadOptions()
         set(value) {
             if (value == field) return
@@ -64,9 +70,9 @@ internal class TouchPad(context: Context, private val session: Playback, private
                 k === moving && keys.any { it.id != k.id && k.overlaps(it) } -> 0xffe86775.toInt()
                 selected -> 0xffffac94.toInt()
                 down -> 0xffcbb7ff.toInt()
-                k.mask in 1..2 -> if (options.peach) 0xffb84a40.toInt() else 0xff7453c8.toInt()
+                k.mask in 1..2 -> if (options.peach) 0xffb84a40.toInt() else skin.action
                 '+' in k.id -> 0xff514579.toInt()
-                else -> 0xff30364b.toInt()
+                else -> skin.keys
             }
             val ink = if (down || selected) 0xff161327.toInt() else android.graphics.Color.WHITE
             if (k.id == "D") {
@@ -85,7 +91,8 @@ internal class TouchPad(context: Context, private val session: Playback, private
                 arrow("◀", -d, 0f, 32)
                 arrow("▶", d, 0f, 16)
             } else {
-                canvas.drawRoundRect(x-k.rx, y-r, x+k.rx, y+r, r, r, paint)
+                val corner = if (skin.square) r * .34f else r
+                canvas.drawRoundRect(x-k.rx, y-r, x+k.rx, y+r, corner, corner, paint)
                 val size = if (k.id.length == 1) r * .94f else min(r * .82f, k.rx * 2.45f / k.id.length)
                 label(canvas, k.id, x, y, size, ink)
             }

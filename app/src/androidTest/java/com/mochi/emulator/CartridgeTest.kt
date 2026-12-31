@@ -20,6 +20,20 @@ class CartridgeTest {
     private val screen = ByteBuffer.allocateDirect(240 * 160 * 4)
     private val audio = ByteBuffer.allocateDirect(4096)
 
+    @Test fun catalogueAndControllerAssets() {
+        val games = context.releases()
+        assertTrue(games.size >= 40)
+        assertEquals(games.size, games.distinctBy { it.job }.size)
+        assertEquals(40, skins.distinctBy { it.name }.size)
+        for (skin in skins) assertEquals(skin, parseSkin(skin.json(),null))
+        for (game in games) {
+            assertTrue(game.url.startsWith("https://raw.githubusercontent.com/"))
+            assertTrue(game.id.matches(Regex("[a-f0-9]{40}")))
+            assertTrue(game.size in 32768L..RomFormat.limits.getValue(game.platform.lowercase()) * 1048576L)
+            assertFalse(game.description.isBlank())
+        }
+    }
+
     // Original diagnostic program. Set a test tone and map button A to the background shade.
     private fun cartridge(serial: Int = 0): ByteArray {
         val rom = ByteArray(32768)
@@ -215,6 +229,30 @@ class CartridgeTest {
             repeat(6) { assertTrue(gba.nativeStep(screen, audio, 0) >= 0) }
             assertTrue(gba.nativeStep(screen, audio, 0) > 0)
         } finally { gba.nativeRelease() }
+    }
+
+    @Test fun browseOfflineAndPickTheme() {
+        val prefs = RomLibrary(context).prefs
+        val showImages = prefs.getBoolean("screenshots",true)
+        prefs.edit().putBoolean("screenshots",false).apply()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                ui.onNodeWithText("Catalogue").performScrollTo().performClick()
+                ui.onNode(hasSetTextAction()).performTextInput("2048")
+                ui.waitUntil(10000) { ui.onAllNodesWithText("2048").fetchSemanticsNodes().isNotEmpty() }
+                ui.onNodeWithText("2048").performClick()
+                ui.onNodeWithText("Télécharger").assertExists()
+                ui.onNodeWithText("Ma note", substring = true).assertExists()
+                ui.onNodeWithContentDescription("Retour").performClick()
+                ui.onNodeWithContentDescription("Retour").performClick()
+                ui.onNodeWithText("Thèmes").performClick()
+                ui.onNodeWithText("Mes thèmes").assertExists()
+                ui.onNodeWithContentDescription("Créer une variante").performClick()
+                ui.onNodeWithText("Touches carrées").performScrollTo().performClick()
+                ui.onNodeWithText("Créer").assertExists()
+                ui.onNodeWithText("Fermer").performClick()
+            }
+        } finally { prefs.edit().putBoolean("screenshots",showImages).apply() }
     }
 
     @Test fun libraryAndControls() {

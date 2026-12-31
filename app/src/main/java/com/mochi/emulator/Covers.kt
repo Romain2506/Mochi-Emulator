@@ -110,7 +110,7 @@ internal fun extractBanner(rom: File, dest: File) {
 
 
 // Match locally. Only request catalogue paths, never ROM bytes or arbitrary user filenames.
-private fun fetchCoverData(url: String): ByteArray {
+internal fun fetchPublicData(url: String): ByteArray {
     val request = java.net.URL(url).openConnection() as javax.net.ssl.HttpsURLConnection
     try {
         request.instanceFollowRedirects = false
@@ -138,7 +138,7 @@ internal class CoverSearch(private val context: Context) {
         if (cache.isFile && System.currentTimeMillis() - cache.lastModified() in 0L..604800000L) {
             CoverIndex(cache.readLines())
         } else {
-            val html = fetchCoverData(base).toString(Charsets.UTF_8)
+            val html = fetchPublicData(base).toString(Charsets.UTF_8)
             val names = Regex("""href="([^"/]+)\.png"""").findAll(html)
                 .map { it.groupValues[1] }.filter { it.length in 1..512 && it.none { c -> c in "/?#\\\r\n" } }.toList()
             require(names.isNotEmpty())
@@ -148,6 +148,7 @@ internal class CoverSearch(private val context: Context) {
     }
 
     fun download(game: Cartridge, title: String, replace: Boolean = false): Boolean {
+        if (!context.canDownload(RomLibrary(context).prefs.getBoolean("catalogWifi",false))) return false
         val system = when (game.type) {
             "gb" -> "Game Boy"
             "gbc" -> "Game Boy Color"
@@ -156,8 +157,19 @@ internal class CoverSearch(private val context: Context) {
             else -> return false
         }
         val base = "https://thumbnails.libretro.com/" + Uri.encode("Nintendo - $system") + "/Named_Boxarts/"
-        val name = catalogue(game.type, base).best(title) ?: return false
-        val raw = fetchCoverData(base + name + ".png")
+        val library = RomLibrary(context)
+        val release = if (!replace) library.prefs.getString("release-" + game.id, null) else null
+        val screenshot = release?.let { id ->
+            context.releases().find { it.id == id }?.pictures?.firstOrNull { it.endsWith(".png",true) }
+        }
+        val url = screenshot ?: run {
+            val index = catalogue(game.type, base)
+            val name = index.best(title) ?: if (!replace) index.best(game.displayName) else null
+            if (name == null) return false
+            base + name + ".png"
+        }
+        if (!context.canDownload(library.prefs.getBoolean("catalogWifi",false))) return false
+        val raw = fetchPublicData(url)
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
         require(opts.outMimeType == "image/png" && opts.outWidth in 1..4096 && opts.outHeight in 1..4096)

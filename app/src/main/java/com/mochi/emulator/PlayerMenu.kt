@@ -58,21 +58,27 @@ internal fun PlayerMenu(
         if (offline) {
             val file = session.slot(session.activeSlot)
             val stamp = file.lastModified()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SlotPreview(session.preview(file), Modifier.size(60.dp, 46.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(t("Sauvegarde rapide", "Quick state"), style = MaterialTheme.typography.titleSmall)
-                    Text(if (stamp == 0L) t("Emplacement vide", "Empty slot")
-                        else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
-                            java.text.DateFormat.SHORT).format(java.util.Date(stamp)),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Sauvegarde rapide", "Quick state"), Modifier.weight(1f),style = MaterialTheme.typography.titleSmall)
+                Text(if (stamp == 0L) t("Vide", "Empty")
+                    else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+                        java.text.DateFormat.SHORT).format(java.util.Date(stamp)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.padding(vertical = 5.dp),horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 for (i in 0..3) {
-                    FilterChip(selected = session.activeSlot == i, onClick = { session.selectSlot(i) },
-                        modifier = Modifier.weight(if (i == 0) 1.65f else 1f),
-                        label = { Text(if (i == 0) t("Rapide", "Quick") else "$i") })
+                    val chosen = session.activeSlot == i
+                    Surface({ session.selectSlot(i) }, modifier = Modifier.weight(if (i == 0) 1.28f else 1f),
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        border = if (chosen) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
+                        Column(Modifier.padding(4.dp),horizontalAlignment = Alignment.CenterHorizontally) {
+                            val preview = session.preview(session.slot(i))
+                            if (preview != null) SlotPreview(preview,Modifier.fillMaxWidth().height(38.dp))
+                            else Icon(Icons.Default.AddPhotoAlternate,null,Modifier.size(38.dp).padding(7.dp))
+                            Text(if (i == 0) t("Rapide","Quick") else "$i",style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -92,42 +98,41 @@ internal fun PlayerMenu(
 
     @Composable fun Actions(landscape: Boolean) {
         val compact = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
-        if (offline) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton({ editing = true }, Modifier.weight(1f), contentPadding = compact) {
-                Text(t("Codes de triche", "Cheat codes"), style = MaterialTheme.typography.labelMedium)
+        @Composable fun RowScope.Tool(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
+            selected: Boolean = false, action: () -> Unit) {
+            Surface(action, Modifier.weight(1f), shape = MaterialTheme.shapes.large,
+                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer) {
+                Column(Modifier.padding(horizontal = 3.dp,vertical = 7.dp),horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(icon,null,Modifier.size(21.dp))
+                    Text(label,style = MaterialTheme.typography.labelMedium,textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
             }
-            Box(Modifier.weight(1f)) { Option(t("Vitesse ×2", "Double speed"), fast, turbo) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton({ controls = true }, Modifier.weight(1.3f), contentPadding = compact) {
-                Text(t("Modifier les commandes", "Edit controls"), style = MaterialTheme.typography.labelMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (offline) {
+                Tool(t("Vitesse ×2","Double speed"),Icons.Default.FastForward,fast) { turbo(!fast) }
+                Tool(t("Codes de triche","Cheat codes"), Icons.Default.Code) { editing = true }
             }
-            FilledTonalButton({ preferences = true }, Modifier.weight(1f), contentPadding = compact) {
-                Text(t.settings, style = MaterialTheme.typography.labelMedium)
-            }
-            FilledTonalButton({ multiplayer = true }, Modifier.weight(1f), contentPadding = compact) {
-                Text(t("Multijoueur", "Multiplayer"), style = MaterialTheme.typography.labelMedium)
-            }
+            Tool(t("Modifier les commandes","Edit controls"), Icons.Default.SportsEsports) { controls = true }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Tool(t("Multijoueur","Multiplayer"), Icons.Default.Groups) { multiplayer = true }
+            Tool(t("Capture","Screenshot"),Icons.Default.PhotoCamera,action = capture)
+            Tool(t.settings,Icons.Default.Settings) { preferences = true }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(if (level == 0f) Icons.Default.VolumeOff else Icons.Default.VolumeUp, t.sound)
             Slider(level, volume, Modifier.weight(1f))
             Text((level * 100).roundToInt().toString() + " %", style = MaterialTheme.typography.labelMedium)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(pause, Modifier.weight(1f), contentPadding = compact) {
-                Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(if (paused) t("Reprendre", "Resume") else "Pause")
-            }
-            OutlinedButton(capture, Modifier.weight(1f), contentPadding = compact) {
-                Icon(Icons.Default.PhotoCamera, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(t("Capture", "Screenshot"))
-            }
+        OutlinedButton(pause, Modifier.fillMaxWidth(), contentPadding = compact) {
+            Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(if (paused) t("Reprendre","Resume") else "Pause")
         }
         @Composable fun ExitActions(resumeModifier: Modifier, exitModifier: Modifier) {
             Button({ if (paused) pause() else close() }, resumeModifier, contentPadding = compact) {
+                Icon(Icons.Default.PlayArrow,null)
                 Text(t("Retour au jeu", "Back to game"))
             }
             TextButton(quit, exitModifier, contentPadding = compact) {
@@ -163,7 +168,7 @@ internal fun PlayerMenu(
                                 saves -> t("Sauvegardes", "Saves")
                                 controls -> t("Modifier les commandes", "Edit controls")
                                 editing -> t("Codes de triche", "Cheat codes")
-                                else -> game.title
+                                else -> game.displayName
                             }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(game.type.uppercase() + if (offline) "   •   " + t("Solo", "Solo") else "   •   " + t("Connecté", "Linked"),
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
@@ -232,7 +237,8 @@ internal fun PlayerMenu(
     if (multiplayer) AlertDialog(onDismissRequest = { multiplayer = false },
         title = { Text(t("Multijoueur", "Multiplayer")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (session.ds) WiimmfiPlayers(t,session.game)
                 if (prefs.getBoolean("multiplayer", true)) {
                     Option(t("Activer pour cette ROM", "Enable for this ROM"), romOnline) {
                         romOnline = it
