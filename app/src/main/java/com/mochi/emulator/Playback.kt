@@ -242,7 +242,7 @@ internal class Playback(
                         signal(Event.CHEATS_BLOCKED)
                         return
                     }
-                    val codes = validated.toTypedArray()
+                    val codes = (if (ds) requireNotNull(dsInstructions(validated)) else validated).toTypedArray()
                     val descriptions = Array(codes.size) { "" }
                     val enabled = BooleanArray(codes.size) { true }
                     gb?.nativeSetCheats(codes, descriptions, enabled)

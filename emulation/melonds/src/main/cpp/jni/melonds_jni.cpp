@@ -295,7 +295,14 @@ public:
 
         // Run frame if not paused
         if (running_ && !paused_) {
+            bool apply = true;
             for (const auto& write : writes) {
+                if (write.first == 0xd2000000u) { apply = true; continue; }
+                if ((write.first >> 28) == 5) {
+                    apply = NDS::ARM7Read32(write.first & 0x0fffffffu) == write.second;
+                    continue;
+                }
+                if (!apply) continue;
                 unsigned addr = write.first & 0x0fffffffu;
                 switch (write.first >> 28) {
                     case 0: NDS::ARM7Write32(addr, write.second); break;
@@ -351,8 +358,18 @@ public:
             unsigned op = 0, value = 0;
             if (sscanf(cheat.first.c_str(), "%8x %8x", &op, &value) != 2) continue;
             const auto address = op & 0x0fffffffu;
-            if (address >= 0x02000000 && address <= 0x023fffff && (op >> 28) <= 2)
+            const auto kind = op >> 28;
+            if (op == 0xd2000000u && value == 0) {
                 writes.emplace_back(op, value);
+                continue;
+            }
+            const auto width = kind == 2 ? 1u : kind == 1 ? 2u : 4u;
+            if ((kind > 2 && kind != 5) || address < 0x02000000 ||
+                address > 0x02400000u - width || address % width != 0) {
+                writes.clear();
+                return;
+            }
+            writes.emplace_back(op, value);
         }
     }
 

@@ -84,7 +84,7 @@ internal fun PlayerMenu(
                     ControlEditor(t, pad, offline, session.game.type, customize, arrange) { controls = false }
                 } else if (editing) {
                     val format = when (session.game.type) {
-                        "nds" -> "Action Replay DS · 02 / 12 / 22\n02XXXXXX XXXXXXXX"
+                        "nds" -> "Action Replay DS · 02 / 12 / 22 / 52 / E2 / D2\n02XXXXXX XXXXXXXX"
                         "gba" -> "CodeBreaker · 32 / 82\n820XXXXX XXXX"
                         else -> "GameShark · 01XXXXXX"
                     }
@@ -94,11 +94,11 @@ internal fun PlayerMenu(
                     if (session.ds) Text(t("Activer un code de triche rendra cette sauvegarde définitivement incompatible avec Wiimmfi dans Mochi. Effacer les codes ne retire pas ce verrou.",
                         "Applying a cheat permanently disables Wiimmfi for this save in Mochi. Clearing codes does not remove this lock."),
                         color = MaterialTheme.colorScheme.error)
-                    OutlinedTextField(text, { if (it.length <= 1024) text = it }, Modifier.fillMaxWidth(),
+                    OutlinedTextField(text, { if (it.length <= (if (session.ds) 4096 else 1024)) text = it }, Modifier.fillMaxWidth(),
                         minLines = 3, maxLines = 7, isError = lines == null,
                         label = { Text(t("Codes de cette session", "Session codes")) })
                     CheatShelf(t, session, text) { text = it }
-                    if (lines == null) Text(t("Format ou adresse non pris en charge.", "Unsupported code or address."),
+                    if (lines == null) Text(t("Vérifie le format, les adresses et la longueur des blocs.", "Unsupported code or address."),
                         color = MaterialTheme.colorScheme.error)
                     Row {
                         TextButton(onClick = { text = "" }) { Text(t("Effacer", "Clear")) }
