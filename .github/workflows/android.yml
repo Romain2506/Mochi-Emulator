@@ -73,6 +73,7 @@ jobs:
           missing=()
           [[ -f "$ANDROID_HOME/platforms/android-35/android.jar" ]] || missing+=('platforms;android-35')
           [[ -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]] || missing+=('build-tools;35.0.0')
+          [[ -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]] || missing+=('build-tools;36.0.0')
           [[ -f "$ANDROID_HOME/ndk/26.1.10909125/source.properties" ]] || missing+=('ndk;26.1.10909125')
           [[ -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]] || missing+=('cmake;3.22.1')
           if (( ${#missing[@]} )); then

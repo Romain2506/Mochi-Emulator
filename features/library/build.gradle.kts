@@ -1,6 +1,5 @@
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
@@ -11,15 +10,10 @@ android {
 
     defaultConfig {
         minSdk = 24
-        targetSdk = 35
     }
 
     buildFeatures {
         compose = true
-    }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion = "2.0.21"
     }
 
     compileOptions {
@@ -27,13 +21,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-        freeCompilerArgs = listOf(
-            "-opt-in=kotlin.RequiresOptIn",
-            "-opt-in=kotlinx.serialization.ExperimentalSerializationApi"
-        )
-    }
 
     packaging {
         resources.excludes.add("META-INF/*.kotlin_module")
@@ -88,4 +75,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
+}
+
+kotlin.compilerOptions {
+    optIn.add("kotlin.RequiresOptIn")
+    optIn.add("kotlinx.serialization.ExperimentalSerializationApi")
 }

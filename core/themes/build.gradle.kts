@@ -1,9 +1,8 @@
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
-    id("com.google.dagger.hilt.android") version "2.50"
-    id("com.google.devtools.ksp") version "2.0.21-1.0.27"
+    id("com.google.dagger.hilt.android") version "2.61"
+    id("com.google.devtools.ksp") version "2.3.16"
 }
 
 android {
@@ -12,7 +11,6 @@ android {
 
     defaultConfig {
         minSdk = 24
-        targetSdk = 35
     }
 
     compileOptions {
@@ -20,13 +18,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-        freeCompilerArgs = listOf(
-            "-opt-in=kotlin.RequiresOptIn",
-            "-opt-in=kotlinx.serialization.ExperimentalSerializationApi"
-        )
-    }
 
     packaging {
         resources.excludes.add("META-INF/*.kotlin_module")
@@ -46,10 +37,15 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 
     // Hilt
-    implementation("com.google.dagger:hilt-android:2.50")
-    ksp("com.google.dagger:hilt-compiler:2.50")
+    implementation("com.google.dagger:hilt-android:2.61")
+    ksp("com.google.dagger:hilt-compiler:2.61")
 
     // Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+}
+
+kotlin.compilerOptions {
+    optIn.add("kotlin.RequiresOptIn")
+    optIn.add("kotlinx.serialization.ExperimentalSerializationApi")
 }

@@ -1,13 +1,13 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 
 plugins {
-    id("com.android.application") version "8.8.2" apply false
-    id("com.android.library") version "8.8.2" apply false
-    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.0.21" apply false
-    id("com.google.devtools.ksp") version "2.0.21-1.0.27" apply false
-    id("com.google.dagger.hilt.android") version "2.50" apply false
+    id("com.android.application") version "9.2.1" apply false
+    id("com.android.library") version "9.2.1" apply false
+    id("org.jetbrains.kotlin.jvm") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
+    id("com.google.devtools.ksp") version "2.3.16" apply false
+    id("com.google.dagger.hilt.android") version "2.61" apply false
     id("org.owasp.dependencycheck") version "12.2.2" apply false
 }
 
@@ -20,6 +20,13 @@ allprojects {
         resolutionStrategy.eachDependency {
             val version = requested.version.orEmpty()
             when {
+                requested.group == "com.google.testing.platform" && version.startsWith("0.0.9-alpha0") &&
+                    version.takeLast(2).toIntOrNull() in 1..3 ->
+                    useVersion("0.0.9-alpha04")
+                requested.group == "org.jetbrains.kotlin" && requested.name in setOf(
+                    "kotlin-stdlib", "kotlin-stdlib-common", "kotlin-stdlib-jdk7", "kotlin-stdlib-jdk8",
+                    "kotlin-reflect", "kotlin-script-runtime", "kotlin-metadata-jvm"
+                ) -> useVersion("2.4.21")
                 requested.group == "io.netty" && version.startsWith("4.1.") ->
                     useVersion("4.1.142.Final")
                 requested.group == "io.grpc" && version.startsWith("1.57.") ->
@@ -41,6 +48,7 @@ allprojects {
     // Dependency Check configuration - configure the extension (not the task)
     configure<org.owasp.dependencycheck.gradle.extension.DependencyCheckExtension> {
         formats = listOf("HTML")
+        suppressionFiles = listOf(rootProject.file(".github/dependency-check-suppressions.xml").absolutePath)
         failBuildOnCVSS = 7.0f
         skipTestGroups = false
         failOnError = true
