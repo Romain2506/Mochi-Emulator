@@ -7,4 +7,17 @@
         <packageUrl regex="true">^pkg:maven/io\.github\.aakira/napier-android(-debug)?@1\.4\.1$</packageUrl>
         <cpe>cpe:/a:github:github</cpe>
     </suppress>
+    <suppress>
+        <notes>Verified the entire 1.9.22 Android extensions runtime JAR. It contains only
+            kotlinx/android/extensions and kotlinx/android/parcel types. The build cache
+            deserializer in CVE-2026-53914 is absent. Compiler and build tools remain scanned.</notes>
+        <sha1>ee3bc0c3b55cb516ac92d6a093e1b939166b86a2</sha1>
+        <cve>CVE-2026-53914</cve>
+    </suppress>
+    <suppress>
+        <notes>AndroidX Room's compiler-processing artifact is not the Processing IDE.
+            Report 53112464592 incorrectly inferred the product from the artifact suffix.</notes>
+        <packageUrl>pkg:maven/androidx.room/room-compiler-processing@2.8.4</packageUrl>
+        <cpe>cpe:/a:processing:processing</cpe>
+    </suppress>
 </suppressions>

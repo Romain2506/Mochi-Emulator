@@ -25,8 +25,17 @@ allprojects {
                     useVersion("0.0.9-alpha04")
                 requested.group == "org.jetbrains.kotlin" && requested.name in setOf(
                     "kotlin-stdlib", "kotlin-stdlib-common", "kotlin-stdlib-jdk7", "kotlin-stdlib-jdk8",
-                    "kotlin-reflect", "kotlin-script-runtime", "kotlin-metadata-jvm"
+                    "kotlin-reflect", "kotlin-script-runtime", "kotlin-metadata-jvm", "kotlin-parcelize-runtime",
+                    "kotlin-build-tools-api", "kotlin-build-tools-impl", "kotlin-build-tools-cri-impl",
+                    "kotlin-compiler-embeddable", "kotlin-compiler-runner", "kotlin-daemon-client",
+                    "kotlin-daemon-embeddable"
                 ) -> useVersion("2.4.21")
+                requested.group == "com.google.crypto.tink" && requested.name == "tink" ->
+                    useVersion("1.24.0")
+                requested.group == "org.apache.commons" && requested.name == "commons-lang3" ->
+                    useVersion("3.20.0")
+                requested.group == "org.apache.httpcomponents" && requested.name == "httpclient" ->
+                    useVersion("4.5.14")
                 requested.group == "io.netty" && version.startsWith("4.1.") ->
                     useVersion("4.1.142.Final")
                 requested.group == "io.grpc" && version.startsWith("1.57.") ->

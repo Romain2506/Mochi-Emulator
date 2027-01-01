@@ -20,7 +20,9 @@ class CartridgeTest {
     private fun snapshot(name: String) {
         ui.waitForIdle()
         val automation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
-        val bitmap = automation.takeScreenshot() ?: return
+        // Compose may already have the new bounds while Android still animates rotation or the IME.
+        automation.waitForIdle(500, 5000)
+        val bitmap = checkNotNull(automation.takeScreenshot())
         try {
             File(context.cacheDir, "$name.png").outputStream().use {
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)

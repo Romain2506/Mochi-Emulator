@@ -60,6 +60,13 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
         },
         dismissButton = { TextButton(onClick = { folderInfo = false }) { Text(t.close) } })
     var multi by rememberSaveable { mutableStateOf(false) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    fun openGame(game: Cartridge) {
+        focus.clearFocus()
+        keyboard?.hide()
+        onPlay(game)
+    }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var listMode by remember { mutableStateOf(prefs.getBoolean("gamesList", false)) }
@@ -154,11 +161,11 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     }) { Icon(if (listMode) Icons.Default.GridView else Icons.Default.ViewList,
                         if (listMode) t("Afficher en grille", "Show grid") else t("Afficher en liste", "Show list")) }
                 }
-                if (multi) MultiplayerTab(t, visible, onLink, onPlay)
+                if (multi) MultiplayerTab(t, visible, onLink, ::openGame)
                 else if (visible.isEmpty()) Text(t("Aucun jeu trouvé", "No games found"), Modifier.padding(vertical = 24.dp))
                 else if (listMode) LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
                     items(visible, key = { it.id }) { game ->
-                        Card(onClick = { onPlay(game) }, Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                        Card(onClick = { openGame(game) }, Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                             ListItem(headlineContent = { Text(game.displayName, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = { Text(game.type.uppercase()) },
                                 leadingContent = {
@@ -177,7 +184,7 @@ internal fun LibraryPage(t: Labels, games: List<Cartridge>, busy: Boolean, snack
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 10.dp, bottom = 40.dp)) {
                     items(visible, key = { it.file.name }) { game ->
-                        Card(onClick = { onPlay(game) }, shape = RoundedCornerShape(20.dp)) {
+                        Card(onClick = { openGame(game) }, shape = RoundedCornerShape(20.dp)) {
                             Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
                                 GameArt(game,Modifier.matchParentSize())
                             }
