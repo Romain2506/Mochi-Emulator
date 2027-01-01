@@ -129,7 +129,7 @@ internal fun GamePlayer(game: Cartridge, peer: Cartridge?, t: Labels, volume: Fl
 
     val skin = remember(game.id) { context.skin(prefs, prefs.skinKey(game)) }
     CompositionLocalProvider(LocalPad provides pad, LocalEditor provides editor, LocalSkin provides skin) {
-        Box(Modifier.fillMaxSize().background(Color(skin.base))) {
+        Box(Modifier.fillMaxSize().background(Color(skin.sky))) {
             if (landscape || peer != null || skin.image != null) {
                 SkinBackground(skin, Modifier.matchParentSize())
             } else {

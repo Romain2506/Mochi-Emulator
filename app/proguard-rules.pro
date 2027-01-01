@@ -148,7 +148,6 @@
 }
 
 # Keep native library names
--keep class com.mochi.emulator.emulation.gambatte.GambatteCore { *; }
 -keep class com.mochi.emulator.emulation.mgba.MgbaCore { *; }
 -keep class com.mochi.emulator.emulation.melonds.MelonDSCore { *; }
 

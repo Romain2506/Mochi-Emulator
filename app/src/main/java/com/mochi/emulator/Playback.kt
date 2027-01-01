@@ -35,7 +35,9 @@ internal sealed interface Command {
     data object Latest : Command
     data object ResumeAuto : Command
     data class Slot(val number: Int, val restore: Boolean) : Command
-    data class SetCheats(val codes: List<String>) : Command
+    data class SetCheats(val groups: Map<String, String>, val manual: String) : Command {
+        fun lines(type: String) = cheatLines(type, (groups.values + manual).joinToString("\n").trim())
+    }
 }
 
 internal class Playback(
@@ -67,7 +69,7 @@ internal class Playback(
     @Volatile var background = false
     @Volatile var volume = 0.8f
     @Volatile var fps = 0
-    @Volatile var cheatText = ""
+    @Volatile var activeCheats = Command.SetCheats(emptyMap(), "")
         private set
     @Volatile var turbo = false
     private val commands = java.util.concurrent.ArrayBlockingQueue<Command>(4)
@@ -236,7 +238,7 @@ internal class Playback(
                     signal(if (result == true) Event.CAPTURED else Event.SAVE_ERROR)
                 }
                 is Command.SetCheats -> {
-                    val validated = cheatLines(game.type, next.codes.joinToString("\n"))
+                    val validated = next.lines(game.type)
                     if (validated == null || !cheatPolicy.authorizeCheats(offline, validated.isNotEmpty())) {
                         signal(Event.CHEATS_BLOCKED)
                         return
@@ -246,7 +248,7 @@ internal class Playback(
                     val enabled = BooleanArray(codes.size) { true }
                     gba?.nativeSetCheats(codes, descriptions, IntArray(codes.size), enabled)
                     nds?.nativeSetCheats(codes, descriptions, enabled)
-                    cheatText = validated.joinToString("\n")
+                    activeCheats = next
                     signal(Event.CHEATS)
                 }
                 is Command.DeleteSlot -> {

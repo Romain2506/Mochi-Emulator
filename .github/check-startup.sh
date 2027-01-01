@@ -86,7 +86,7 @@ rotate 0
 check_home rotated-portrait
 adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee smoke/instrumentation.txt
-for screen in settings menu-portrait menu-landscape; do
+for screen in settings menu-portrait menu-landscape cheats; do
     if adb shell run-as "$pkg" test -s "cache/$screen.png"; then
         adb exec-out run-as "$pkg" cat "cache/$screen.png" > "smoke/$screen.png"
     fi

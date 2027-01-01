@@ -58,8 +58,6 @@ internal fun PlayerMenu(
             else -> close()
         }
     }
-    var text by remember { mutableStateOf(session.cheatText) }
-    val lines = remember(text) { cheatLines(session.game.type, text) }
     fun submit(cmd: Command) { session.submit(cmd); close() }
 
     @Composable fun QuickSection() {
@@ -203,7 +201,13 @@ internal fun PlayerMenu(
                         }
                     }
                 }
-                Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(if (home) 12.dp else 18.dp),
+                if (editing) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 660.dp).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Header()
+                        EditCheatList(t, session.game, prefs, session, ::submit)
+                    }
+                } else Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(if (home) 12.dp else 18.dp),
                     verticalArrangement = Arrangement.spacedBy(if (home) 6.dp else 10.dp)) {
                     if (!split) Header()
                     if (saves) {
@@ -211,33 +215,6 @@ internal fun PlayerMenu(
                     } else if (controls) {
                         ProfileSelector(t, session.game.type, perGame, chooseProfile, publishProfile)
                         ControlEditor(t, pad, offline, session.peer == null, session.game.type, customize, arrange) { controls = false }
-                    } else if (editing) {
-                        val format = when (session.game.type) {
-                            "nds" -> "Action Replay DS · 02 / 12 / 22 / 52 / E2 / D2\n02XXXXXX XXXXXXXX"
-                            "gba" -> "CodeBreaker · 32 / 82\n820XXXXX XXXX"
-                            else -> "GameShark · 01XXXXXX"
-                        }
-                        Text(format)
-                        Text(t("Une ligne par code. Utilise des codes compatibles et sauvegarde avant de les activer.",
-                            "One code per line. Use compatible codes and save first."))
-                        if (session.ds) Text(t("Activer un code de triche rendra cette sauvegarde définitivement incompatible avec Wiimmfi dans Mochi. Effacer les codes ne retire pas ce verrou.",
-                            "Applying a cheat permanently disables Wiimmfi for this save in Mochi. Clearing codes does not remove this lock."),
-                            color = MaterialTheme.colorScheme.error)
-                        OutlinedTextField(text, { if (it.length <= (if (session.ds) 4096 else 1024)) text = it }, Modifier.fillMaxWidth(),
-                            minLines = 3, maxLines = 7, isError = lines == null,
-                            label = { Text(t("Codes de cette session", "Session codes")) })
-                        CheatShelf(t, session, text) { text = it }
-                        if (lines == null) Text(t("Vérifie le format, les adresses et la longueur des blocs.", "Unsupported code or address."),
-                            color = MaterialTheme.colorScheme.error)
-                        Row {
-                            TextButton(onClick = { text = "" }) { Text(t("Effacer", "Clear")) }
-                            Spacer(Modifier.weight(1f))
-                            Button(enabled = lines != null, onClick = {
-                                if (lines != null) {
-                                    submit(Command.SetCheats(lines))
-                                }
-                            }) { Text(t("Appliquer", "Apply")) }
-                        }
                     } else {
                         if (split) {
                             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
